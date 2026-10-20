@@ -1,0 +1,2 @@
+# This file ensures the data/warehouse directory is tracked by Git.
+# The actual SQLite database (*.db) is generated dynamically via warehouse loaders.
