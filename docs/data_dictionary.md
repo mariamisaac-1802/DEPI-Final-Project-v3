@@ -221,11 +221,112 @@ erDiagram
 
 ---
 
-## 4. Medallion Layer Schema Mappings
+### 3.6 Entity: `dim_employee_scd2` (Slowly Changing Dimension Type 2)
+* **Description:** Historical tracking dimension capturing employee organizational movements, role transitions, manager reassignments, and base compensation adjustments with temporal validity.
+* **Granularity:** One record per employee per distinct career epoch (`employee_scd2_key`).
+* **Source Population:** Generated from `slv_employees` and career progression milestones.
+
+| Column Name | Staging Type | Bronze/Silver Type | Key / Nullable | Allowed Values / Range | Description & Derivation Logic | Governance Tier |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| `employee_scd2_key` | N/A | `INTEGER` | **PK**, Not Null | Auto-incrementing surrogate key | Unique surrogate key for this temporal employee record version. | Internal |
+| `employee_id` | `NVARCHAR(255)` | `VARCHAR(32)` | **FK**, Not Null | `EMP_000001` - `EMP_025000` | Natural master identifier of the employee. | Confidential - PII |
+| `candidate_id` | `NVARCHAR(255)` | `VARCHAR(32)` | Not Null | `CAND_000001` - `CAND_035714` | Requisition applicant identifier. | Confidential - PII |
+| `role` | `NVARCHAR(255)` | `VARCHAR(100)` | Not Null | Standardized job role titles | Job title active during this validity window. | Internal |
+| `department` | `NVARCHAR(255)` | `VARCHAR(50)` | Not Null | Organizational business units | Assigned organizational business unit during this window. | Internal |
+| `manager_id` | `NVARCHAR(255)` | `VARCHAR(32)` | Not Null | `MGR_001` - `MGR_400` | Line manager during this validity window. | Confidential - Sensitive |
+| `base_salary` | `NVARCHAR(255)` | `INTEGER` | Not Null | \$69,000 to \$301,000 | Annualized base salary effective during this epoch. | Confidential - PII |
+| `manager_category` | N/A | `VARCHAR(50)` | Not Null | `Toxic_Manager`, `Biased_Manager`, `Exemplary_Manager`, `Standard_Manager` | Manager behavioral classification. | Confidential - Sensitive |
+| `effective_date` | N/A | `DATE` | Not Null | 2018-01-01 to Current | Start date when this role/manager/salary state became effective. | Internal |
+| `end_date` | N/A | `DATE` | Not Null | 2018-03-02 to 9999-12-31 | Expiration date of this state (`9999-12-31` indicates current active version). | Internal |
+| `is_current` | N/A | `INTEGER` | Not Null | `1` (Current Active), `0` (Historical Expired) | Flag identifying the active record version for reporting. | Internal |
+| `row_version` | N/A | `INTEGER` | Not Null | `1`, `2`, `3`, ... | Sequential version number per employee. | Internal |
+
+---
+
+### 3.7 Entity: `fact_pulse` (True Monthly Pulse Sentiment Fact)
+* **Description:** Dimensional fact table recording monthly workforce sentiment, engagement scores, and culture health metrics at true monthly granularity.
+* **Granularity:** One record per Employee per Calendar Month (`pulse_key`).
+* **Source Population:** 547,087 validated monthly submissions loaded from `slv_monthly_pulse`.
+
+| Column Name | Type | Key / Nullable | Allowed Values / Range | Description & Derivation Logic | Governance Tier |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `pulse_key` | `INTEGER` | **PK**, Not Null | Auto-incrementing surrogate key | Unique surrogate identifier for fact record. | Internal |
+| `employee_key` | `INTEGER` | **FK**, Not Null | References `dim_employee(employee_key)` | Dimensional surrogate foreign key to employee. | Confidential - PII |
+| `date_key` | `INTEGER` | **FK**, Not Null | References `dim_date(date_key)` (YYYYMMDD) | Dimensional surrogate foreign key to survey calendar date. | Internal |
+| `department_key` | `INTEGER` | **FK**, Not Null | References `dim_department(department_key)` | Dimensional surrogate foreign key to department at survey time. | Internal |
+| `manager_key` | `INTEGER` | **FK**, Not Null | References `dim_manager(manager_key)` | Dimensional surrogate foreign key to manager at survey time. | Confidential - Sensitive |
+| `employee_id` | `VARCHAR(32)` | **Degenerate Key**, Not Null | `EMP_000001` - `EMP_025000` | Natural employee identifier for dimensional slicing. | Confidential - PII |
+| `year_month` | `VARCHAR(7)` | Not Null | `2018-01` to `2024-12` | Month of survey period (YYYY-MM). | Internal |
+| `pulse_date` | `DATE` | Not Null | 2018-01-31 to 2024-12-31 | Survey calendar submission date. | Internal |
+| `month_number` | `INTEGER` | Not Null | 1 to 83 | Sequential monthly index from platform epoch. | Internal |
+| `monthly_pulse_score` | `DECIMAL(5,2)` | Not Null | 0.00 to 100.00 | Employee self-reported engagement score. | Confidential - Sensitive |
+| `culture_band` | `VARCHAR(20)` | Not Null | `High` (>=70), `Mid` (50-69), `Low` (<50) | Categorical engagement health tier. | Internal |
+| `tenure_months_at_pulse` | `INTEGER` | Not Null | 0 to 83 | Cumulative active tenure completed at survey date. | Internal |
+| `is_low_engagement` | `INTEGER` | Not Null | `1` (Score < 50), `0` (Score >= 50) | Early warning attrition risk indicator. | Confidential - Sensitive |
+
+---
+
+### 3.8 Machine Learning & Feature Store Schema (`gold_ml`)
+* **Description:** Feature engineering store, predictive scoring results, and model registry for workforce attrition forecasting and flight risk interventions.
+
+#### 3.8.1 `ml_feature_employee_attrition`
+* **Granularity:** One record per employee (`employee_id`).
+* **Features:**
+  * `tenure_months`: Active service duration.
+  * `comp_vs_market`: Market compensation ratio benchmark.
+  * `base_salary`, `final_salary`, `salary_growth_pct`: Career compensation trajectory.
+  * `promotion_count`, `promoted_flag`: Career velocity metrics.
+  * `manager_effect`, `is_bad_manager`, `is_biased_manager`: Managerial risk factors.
+  * `avg_kpi_career`, `recent_kpi_score`, `kpi_trend_slope`: Historical and trending performance trajectories.
+  * `avg_pulse_score`, `latest_pulse_score`, `pulse_trend_slope`: Sentiment trend and inflection indicators.
+  * `low_engagement_months_pct`: Percentage of survey cycles scored in the low engagement band.
+  * `is_attrited`: Ground truth target classification label (`1` = Terminated, `0` = Active).
+
+#### 3.8.2 `ml_predictions_attrition`
+* **Granularity:** One prediction per employee (`employee_id`).
+* **Attributes:**
+  * `predicted_attrition_probability`: Continuous calibrated probability of voluntary turnover (0.0000 - 1.0000).
+  * `predicted_attrition_risk_tier`: Multi-tiered intervention category (`Critical` >= 0.70, `High` 0.50-0.69, `Medium` 0.30-0.49, `Low` < 0.30).
+  * `top_risk_driver`: Primary contributing factor identified by model feature weights (e.g., `Compensation Disparity`, `Managerial Friction`, `Sentiment Deterioration`, `Stagnant Career Velocity`).
+  * `scored_at`: Execution timestamp of the batch inference scoring pipeline.
+  * `model_version`: Active model registry version tag (e.g., `v1.0.0`).
+
+#### 3.8.3 `ml_model_metadata`
+* **Granularity:** One record per trained model version.
+* **Attributes:** `model_id`, `model_name`, `model_type`, `accuracy`, `precision_score`, `recall_score`, `f1_score`, `roc_auc`, `hyperparameters`, `trained_at`, `status` (`Active`, `Archived`).
+
+---
+
+### 3.9 Operational Metadata, Auditing & Watermarking Schema (`ops_*`)
+* **Description:** Pipeline observability, task-level execution metrics, automated data quality tracking, and incremental watermark offsets.
+
+#### 3.9.1 `ops_pipeline_run`
+* **Granularity:** One record per master orchestrator execution.
+* **Attributes:** `run_id` (PK, UUID), `pipeline_name`, `status` (`RUNNING`, `SUCCESS`, `FAILED`), `start_time`, `end_time`, `duration_seconds`, `error_message`.
+
+#### 3.9.2 `ops_task_execution`
+* **Granularity:** One record per task/layer execution within a pipeline run.
+* **Attributes:** `task_id` (PK), `run_id` (FK), `layer_name` (`Staging`, `Bronze`, `Silver`, `Gold`, `Gold_ML`, `Tests`), `task_name`, `status`, `rows_read`, `rows_written`, `start_time`, `end_time`, `duration_seconds`, `error_message`.
+
+#### 3.9.3 `ops_dq_results`
+* **Granularity:** One record per automated data quality validation check.
+* **Attributes:** `check_id` (PK), `run_id` (FK), `check_name`, `check_category` (`Row Counts`, `Key Uniqueness`, `Orphan Checks`, `Null Checks`, `Reconciliation`, `SCD2 Integrity`, `ML Features`), `table_name`, `status` (`PASSED`, `FAILED`), `expected_value`, `actual_value`, `details`, `checked_at`.
+
+#### 3.9.4 `ops_watermark`
+* **Granularity:** One record per tracked incremental table/entity.
+* **Attributes:** `entity_name` (PK), `watermark_column`, `last_watermark_value`, `updated_at`.
+
+---
+
+## 4. Medallion Layer Schema Mappings & Lineage
 
 ```mermaid
-flowchart LR
-    subgraph Staging["Staging (stg)"]
+flowchart TD
+    subgraph Sources["Raw Source Layer"]
+        src["hire_to_retire_analytics.xlsx\n(5 Worksheets / 820,906 Rows)"]
+    end
+
+    subgraph Staging["Staging Layer (Truncate + Insert, NVARCHAR 255)"]
         s1["stg_recruitment"]
         s2["stg_employee_master"]
         s3["stg_performance_timeseries"]
@@ -233,42 +334,87 @@ flowchart LR
         s5["stg_monthly_pulse_timeseries"]
     end
 
-    subgraph Bronze["Bronze (brz)"]
-        b1["brz_recruitment"]
-        b2["brz_employee_master"]
-        b3["brz_performance_timeseries"]
-        b4["brz_lifecycle_retention"]
-        b5["brz_monthly_pulse_timeseries"]
+    subgraph Bronze["Bronze Layer (Append-Only History + Batch Auditing)"]
+        b1["brz_recruitment\n(bronze_id, batch_id, source_file)"]
+        b2["brz_employee_master\n(bronze_id, batch_id, source_file)"]
+        b3["brz_performance_timeseries\n(bronze_id, batch_id, source_file)"]
+        b4["brz_lifecycle_retention\n(bronze_id, batch_id, source_file)"]
+        b5["brz_monthly_pulse_timeseries\n(bronze_id, batch_id, source_file)"]
     end
 
-    subgraph Silver["Silver (slv)"]
-        v1["slv_recruitment"]
-        v2["slv_employees"]
-        v3["slv_performance"]
-        v4["slv_lifecycle"]
-        v5["slv_monthly_pulse"]
+    subgraph Silver["Silver Layer (Cleaned, Conformed & Enriched)"]
+        v1["slv_recruitment\n(LQI Bias Flagging)"]
+        v2["slv_employees\n(Manager Categorization)"]
+        v3["slv_performance\n(Deduplicated Appraisals)"]
+        v4["slv_lifecycle\n(Tenure & Risk Tiers)"]
+        v5["slv_monthly_pulse\n(Deduplicated Surveys)"]
     end
 
-    subgraph Gold["Gold (gld)"]
-        g1["dim_employee"]
-        g2["dim_department"]
-        g3["dim_manager"]
-        g4["dim_recruitment_channel"]
-        g5["dim_date"]
-        g6["fact_recruitment"]
-        g7["fact_performance"]
-        g8["fact_monthly_pulse"]
-        g9["fact_lifecycle_events"]
+    subgraph Gold["Gold Layer (Physical Star Schema & Dimensions)"]
+        g_emp["dim_employee"]
+        g_scd["dim_employee_scd2\n(SCD Type 2 History)"]
+        g_dept["dim_department"]
+        g_mgr["dim_manager"]
+        g_chan["dim_recruitment_channel"]
+        g_date["dim_date\n(2018-2026 Full Calendar)"]
+        
+        f_rec["fact_recruitment"]
+        f_perf["fact_performance"]
+        f_pulse["fact_pulse\n(True Monthly Grain)"]
+        f_life["fact_lifecycle"]
     end
 
-    s1 --> b1 --> v1 --> g6
-    s2 --> b2 --> v2 --> g1
-    v2 --> g2
-    v2 --> g3
-    v1 --> g4
-    s3 --> b3 --> v3 --> g7
-    s4 --> b4 --> v4 --> g9
-    s5 --> b5 --> v5 --> g8
+    subgraph GoldML["Gold ML Layer (Feature Store & Predictions)"]
+        ml_feat["ml_feature_employee_attrition\n(Aggregated Behavioral Store)"]
+        ml_pred["ml_predictions_attrition\n(Calibrated Risk Scoring)"]
+        ml_meta["ml_model_metadata\n(Model Version Registry)"]
+    end
+
+    subgraph Ops["Ops & Governance Layer"]
+        op_run["ops_pipeline_run"]
+        op_task["ops_task_execution"]
+        op_dq["ops_dq_results"]
+        op_wm["ops_watermark"]
+    end
+
+    src --> s1 & s2 & s3 & s4 & s5
+    s1 --> b1 --> v1
+    s2 --> b2 --> v2
+    s3 --> b3 --> v3
+    s4 --> b4 --> v4
+    s5 --> b5 --> v5
+
+    v1 --> f_rec
+    v1 --> g_chan
+    v2 --> g_emp & g_scd & g_dept & g_mgr
+    v3 --> f_perf
+    v4 --> f_life
+    v5 --> f_pulse
+
+    g_emp & g_dept & g_mgr & g_date --> f_rec & f_perf & f_pulse & f_life
+
+    f_perf & f_pulse & f_life & g_emp --> ml_feat
+    ml_feat --> ml_pred & ml_meta
+
+    Staging -.-> op_task
+    Bronze -.-> op_task & op_wm
+    Silver -.-> op_task & op_wm
+    Gold -.-> op_task
+    GoldML -.-> op_task
+    Gold & GoldML -.-> op_dq
 ```
+
+---
+
+## 5. Data Quality SLA & Monitoring Framework
+
+| Quality Dimension | Enforcement Mechanism | Pipeline Layer | Target SLA |
+| :--- | :--- | :--- | :--- |
+| **Completeness** | Mandatory null constraints on natural and surrogate keys | Staging $\to$ Gold | 100% Zero-tolerance on required keys |
+| **Uniqueness** | Primary Key checks and composite grain uniqueness validation | Bronze, Silver, Gold | 100% Collision-free |
+| **Referential Integrity** | Orphan record detection across dimensional foreign keys | Gold Star Schema | 100% Zero orphan keys |
+| **Accuracy & Validity** | Domain rule filters, range clamping, and categorical enum checks | Silver Layer | 100% Range adherence |
+| **Timeliness & Lineage** | Batch ingestion audit timestamps and incremental watermarks | Bronze & Ops | Batch latency < 5 minutes |
+| **Model Drift & Calibration**| Automated ROC-AUC tracking and flight risk distribution audits | Gold ML & Ops | ROC-AUC $\ge$ 0.85, precision $\ge$ 0.80 |
 
 This completes the Enterprise Data Dictionary & Governance Specification.

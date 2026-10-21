@@ -19,10 +19,11 @@ WAREHOUSE_DIR.mkdir(parents=True, exist_ok=True)
 @contextmanager
 def get_connection(db_path=DB_PATH):
     """Yield a SQLite connection with foreign keys and WAL mode enabled."""
-    conn = sqlite3.connect(str(db_path))
+    conn = sqlite3.connect(str(db_path), timeout=60.0)
     conn.execute("PRAGMA foreign_keys = ON;")
     conn.execute("PRAGMA journal_mode = WAL;")
     conn.execute("PRAGMA synchronous = NORMAL;")
+    conn.execute("PRAGMA busy_timeout = 60000;")
     try:
         yield conn
         conn.commit()

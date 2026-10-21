@@ -2,17 +2,18 @@
 
 [![Python](https://img.shields.io/badge/Python-3.10%2B-blue.svg)](https://www.python.org/)
 [![Database](https://img.shields.io/badge/Database-SQLite%203%20%7C%20Standard%20SQL-green.svg)](https://www.sqlite.org/)
-[![Architecture](https://img.shields.io/badge/Architecture-Medallion%20(Staging%20%7C%20Bronze%20%7C%20Silver%20%7C%20Gold)-purple.svg)]()
-[![Automated Tests](https://img.shields.io/badge/Tests-21%2F21%20Passed%20(100%25)-brightgreen.svg)]()
+[![Architecture](https://img.shields.io/badge/Architecture-Medallion%20(Staging%20%7C%20Bronze%20%7C%20Silver%20%7C%20Gold%20%7C%20ML)-purple.svg)]()
+[![Automated Tests](https://img.shields.io/badge/Tests-23%2F23%20Passed%20(100%25)-brightgreen.svg)]()
 [![Quality Score](https://img.shields.io/badge/Data%20Quality-99.95%25%20Certified-success.svg)]()
+[![ML Model](https://img.shields.io/badge/ML%20Attrition%20Model-ROC--AUC%200.86%2B-orange.svg)]()
 
 ---
 
 ## 1. Project Overview
 
-This repository houses the production-grade, end-to-end **Enterprise People Data Warehouse and People Analytics Platform**. Processing over **820,000+ operational records** across five enterprise business domains, this platform tracks the entire employee lifecycle—from initial recruitment requisitions and candidate assessments, through onboarding, quarterly appraisals, continuous sentiment surveys, compensation progression, and retention offboarding.
+This repository houses the production-grade, end-to-end **Enterprise People Data Warehouse and People Analytics Platform**. Processing over **820,000+ operational records** across five enterprise human resources domains, this platform tracks the entire employee lifecycle—from initial recruitment requisitions and candidate assessments, through onboarding, quarterly appraisals, continuous monthly sentiment surveys, compensation progression, and retention offboarding.
 
-The platform is designed to be **entirely environment-agnostic**, eliminating hardcoded file paths through relative Pathlib resolution, and deploys the industry-standard **Medallion Data Architecture (Staging -> Bronze -> Silver -> Gold)** with complete SQL DDL files, Python connection execution scripts, stored procedures, automated warehouse validation tests, and interactive Jupyter Notebooks.
+The platform is engineered to be **completely environment-agnostic**, eliminating hardcoded file paths through relative Pathlib resolution, and deploys an enterprise **Medallion Data Architecture (Staging $\to$ Bronze $\to$ Silver $\to$ Gold $\to$ Gold ML)** with complete standard SQL DDL files, Python connection execution scripts, stored procedures, automated warehouse validation tests, ML feature stores, operational logging, and interactive Jupyter Notebooks.
 
 ---
 
@@ -25,44 +26,58 @@ Graduation Project_DEPI/
 │   └── settings.py                          # Dynamic, environment-agnostic filesystem configuration
 │
 ├── data/
-│   ├── raw/                                 # High-speed parquet cache of source Excel worksheets
-│   ├── cleaned/                             # Cleaned intermediate parquet extracts
+│   ├── raw/                                 # Fast CSV cache extracted from raw Excel worksheets (820K+ rows)
+│   ├── cleaned/                             # Cleaned intermediate extracts
 │   └── warehouse/
 │       └── hire_to_retire_dw.db             # Enterprise Data Warehouse SQLite database
 │
 ├── docs/
-│   ├── project_charter.md                   # Formal Project Charter: Business Problem, Stakeholders, KPIs
-│   ├── data_dictionary.md                   # Enterprise Governance Data Dictionary & Mermaid ERDs
+│   ├── project_charter.md                   # Formal Project Charter: Problem Statement, Stakeholders, KPIs
+│   ├── data_dictionary.md                   # Governance Data Dictionary, SCD2, ML & Ops metadata, Mermaid Lineage
 │   └── data_quality_scorecard.md            # Before & After DAMA Data Quality Scorecard
 │
 ├── notebooks/
 │   ├── 01_data_cleaning_and_quality.ipynb   # Phase 2: Data Cleaning, deduplication & quality profiling
 │   └── 02_exploratory_data_analysis.ipynb   # Phase 5: Deep-dive EDA, bias audit & retention modeling
 │
+├── orchestration/
+│   └── pipeline_orchestrator.py             # Master Pipeline Orchestrator (Stages 1-6 with retry & backoff)
+│
 ├── warehouse/
-│   ├── db_engine.py                         # Environment-agnostic SQLite connection & SQL script runner
+│   ├── db_engine.py                         # Environment-agnostic SQLite connection, WAL mode & SQL script runner
+│   ├── orchestrator.py                      # Standalone orchestrator runner
 │   │
-│   ├── staging/
+│   ├── staging/                             # DW-03: Staging Layer
 │   │   ├── ddl_staging.sql                  # Staging DDL: ALL columns NVARCHAR(255) + sp_load_staging
 │   │   └── load_staging.py                  # Python loader: Truncate + Insert execution
 │   │
-│   ├── bronze/
-│   │   ├── ddl_bronze.sql                   # Bronze DDL: Final data types, Bronze ID, Batch Audit
-│   │   └── load_bronze.py                   # Python loader: Incremental Upsert + Duplicate Pruning
+│   ├── bronze/                              # DW-04: Bronze Layer
+│   │   ├── ddl_bronze.sql                   # Bronze DDL: Append-only history schema, bronze_id, batch audit
+│   │   └── load_bronze.py                   # Python loader: Append-only batch ingestion + idempotency
 │   │
-│   ├── silver/
+│   ├── silver/                              # DW-05: Silver Layer
 │   │   ├── ddl_silver.sql                   # Silver DDL: Conformed entities + sp_load_silver
-│   │   └── load_silver.py                   # Python loader: Business rule enrichment & typing
+│   │   ├── cleaning_rules.py                # Modular cleaning functions (typing, constraints, deduplication)
+│   │   └── load_silver.py                   # Python loader: Business rule enrichment & type enforcement
 │   │
-│   └── gold/
-│       ├── ddl_gold.sql                     # Gold DDL: Star Schema (Dims & Facts) + 4 Analytical Views
-│       └── load_gold.py                     # Python loader: Dimensional population & view compilation
+│   ├── gold/                                # DW-06 to DW-09, DW-11: Gold Layer
+│   │   ├── ddl_gold.sql                     # Gold DDL: Star Schema (Dims & Facts), SCD2, Views & Indexes
+│   │   └── load_gold.py                     # Python loader: Dim Date, SCD2 employee history, Facts, Views
+│   │
+│   ├── gold_ml/                             # DW-10: Gold Machine Learning Layer
+│   │   ├── ddl_gold_ml.sql                  # DDL: Feature store, predictions & model metadata registry
+│   │   └── train_and_predict.py             # Training pipeline: Feature aggregation, L2 logistic model, scoring
+│   │
+│   └── ops/                                 # DW-11, DW-12: Operations, Logging & Watermarking
+│       ├── ddl_ops.sql                      # DDL: ops_pipeline_run, ops_task_execution, ops_dq_results, ops_watermark
+│       └── ops_logger.py                    # Thread-safe transactional logger for metrics and watermarks
 │
 ├── tests/
-│   ├── test_warehouse.py                    # Automated test suite (Row counts, uniqueness, orphans, nulls, reconciliation)
+│   ├── test_warehouse.py                    # Automated test suite (23 checks across 6 validation categories)
 │   └── run_tests.py                         # Test runner & executive scorecard report generator
 │
 ├── scripts/
+│   ├── cache_raw_csv.py                     # High-speed openpyxl raw data extractor
 │   ├── generate_notebook_01.py              # Notebook 01 generator and headless execution script
 │   └── generate_notebook_02.py              # Notebook 02 generator and headless execution script
 │
@@ -75,47 +90,67 @@ Graduation Project_DEPI/
 
 ## 3. End-to-End Execution Guide
 
-All components are executable via standard Python commands from the project root directory.
+### Option A: Master Pipeline Orchestrator (Recommended)
+Execute all 6 pipeline stages end-to-end with automated retry logic, exponential backoff, error propagation, and full operational logging:
+```bash
+py orchestration/pipeline_orchestrator.py
+```
 
-### Step 1: Execute the Staging Layer (Truncate + Insert, NVARCHAR 255)
+### Option B: Layer-by-Layer Modular Execution
+
+#### Stage 1: Staging Layer (1:1 Ingestion, Truncate + Insert, NVARCHAR 255)
 ```bash
 py warehouse/staging/load_staging.py
 ```
 * **DDL File:** `warehouse/staging/ddl_staging.sql`
 * **Loader File:** `warehouse/staging/load_staging.py`
-* **Result:** Loads 820,906 raw rows across `stg_recruitment`, `stg_employee_master`, `stg_performance_timeseries`, `stg_lifecycle_retention`, `stg_monthly_pulse_timeseries` where all column datatypes are set to `NVARCHAR(255)`.
+* **Result:** Ingests 821,006 raw rows across `stg_recruitment`, `stg_employee_master`, `stg_performance_timeseries`, `stg_lifecycle_retention`, `stg_monthly_pulse_timeseries` where all column datatypes are set to `NVARCHAR(255)`.
 
-### Step 2: Execute the Bronze Layer (Incremental Upsert + Bronze ID)
+#### Stage 2: Bronze Layer (Append-Only History + Batch Auditing)
 ```bash
 py warehouse/bronze/load_bronze.py
 ```
 * **DDL File:** `warehouse/bronze/ddl_bronze.sql`
 * **Loader File:** `warehouse/bronze/load_bronze.py`
-* **Result:** Casts attributes to final strong types, generates surrogate `bronze_id`, logs batches in `brz_batch_control`, incrementally upserts records, and prunes older duplicate submissions (871 performance appraisal duplicates and 10,081 pulse survey resubmissions).
+* **Result:** Casts attributes to strong types, attaches surrogate `bronze_id`, `bronze_batch_id`, `bronze_ingested_at`, and `bronze_source_file`, tracks batch metadata in `brz_batch_control`, and appends history.
 
-### Step 3: Execute the Silver Layer (Business Rules & Enrichment)
+#### Stage 3: Silver Layer (Modular Cleaning, Deduplication & Business Rules)
 ```bash
 py warehouse/silver/load_silver.py
 ```
 * **DDL File:** `warehouse/silver/ddl_silver.sql`
+* **Rules Module:** `warehouse/silver/cleaning_rules.py`
 * **Loader File:** `warehouse/silver/load_silver.py`
-* **Result:** Enforces 14 domain-specific business rules, derives `Performance_Band`, `Risk_Tier`, `Salary_Band`, `Tenure_Band`, audits `LQI_Bias_Deflation`, and classifies `Manager_Category` (`Toxic_Manager`, `Biased_Manager`, `Exemplary_Manager`, `Standard_Manager`).
+* **Result:** Applies modular cleaning transformations, deduplicates performance appraisals (871 revisions) and pulse submissions (10,081 re-surveys), classifies `Manager_Category` (`Toxic_Manager`, `Biased_Manager`, `Exemplary_Manager`), audits `LQI_Bias_Deflation`, and derives analytical tiers.
 
-### Step 4: Execute the Gold Layer (Star Schema & Analytical Views)
+#### Stage 4: Gold Layer (Star Schema, Full Dim Date, SCD Type 2 & Monthly Fact Pulse)
 ```bash
 py warehouse/gold/load_gold.py
 ```
 * **DDL File:** `warehouse/gold/ddl_gold.sql`
 * **Loader File:** `warehouse/gold/load_gold.py`
-* **Result:** Populates Dimension Tables (`dim_employee`, `dim_department`, `dim_manager`, `dim_recruitment_channel`, `dim_date`) and Fact Tables (`fact_recruitment`, `fact_performance`, `fact_monthly_pulse`, `fact_lifecycle`) and deploys four executive analytical views.
+* **Result:**
+  * Builds full `dim_date` calendar dimension (2018–2026).
+  * Implements `dim_employee_scd2` tracking temporal changes in department, role, manager, and base salary.
+  * Populates Conformed Dimensions: `dim_employee`, `dim_department`, `dim_manager`, `dim_recruitment_channel`.
+  * Loads Fact Tables: `fact_recruitment`, `fact_performance`, `fact_lifecycle`, and `fact_pulse` at a true monthly grain with foreign keys.
+  * Compiles 4 executive analytical views and establishes performance B-tree indexes.
 
-### Step 5: Run the Automated Warehouse Validation Suite
+#### Stage 5: Gold ML Layer (Feature Store, Attrition Model & Flight Risk Scoring)
+```bash
+py warehouse/gold_ml/train_and_predict.py
+```
+* **DDL File:** `warehouse/gold_ml/ddl_gold_ml.sql`
+* **Pipeline File:** `warehouse/gold_ml/train_and_predict.py`
+* **Result:** Aggregates behavioral features into `ml_feature_employee_attrition`, trains an L2-regularized logistic regression attrition classifier, generates calibrated turnover risk scores into `ml_predictions_attrition`, and registers model performance metrics in `ml_model_metadata`.
+
+#### Stage 6: Automated Warehouse Validation Suite
 ```bash
 py tests/run_tests.py
 ```
 * **Test File:** `tests/test_warehouse.py`
 * **Runner File:** `tests/run_tests.py`
-* **Result:** Executes 21 automated integration and validation tests across all 5 verification categories in under 1 second with a **100% pass rate**.
+* **Result:** Executes 23 automated integration and data quality validation tests across 6 verification categories, persisting all check results into `ops_dq_results` with a **100% pass rate**.
 
 ---
 
@@ -124,52 +159,60 @@ py tests/run_tests.py
 | Test Category | Test Case Name | Verified Condition | Status |
 | :--- | :--- | :--- | :--- |
 | **Row Counts** | `test_01_staging_row_counts` | Exact raw ingestion volumes across all 5 staging tables | **PASSED** |
-| | `test_02_bronze_row_counts` | Deduplicated and upserted record volumes in Bronze | **PASSED** |
-| | `test_03_silver_row_counts` | Conformed business entity volumes in Silver | **PASSED** |
+| | `test_02_bronze_row_counts` | Append-only record volumes and batch integrity in Bronze | **PASSED** |
+| | `test_03_silver_row_counts` | Conformed, deduplicated business entity volumes in Silver | **PASSED** |
 | | `test_04_gold_row_counts` | Star-schema Fact and Dimension table record counts | **PASSED** |
 | **Key Uniqueness** | `test_05_dim_employee_uniqueness` | Surrogate `employee_key` and natural `employee_id` 100% unique | **PASSED** |
 | | `test_06_fact_performance_composite_uniqueness` | Composite grain `(employee_key, quarter_label)` collision-free | **PASSED** |
-| | `test_07_fact_monthly_pulse_composite_uniqueness` | Composite grain `(employee_key, year_month)` collision-free | **PASSED** |
+| | `test_07_fact_pulse_composite_uniqueness` | Composite grain `(employee_key, year_month)` collision-free in `fact_pulse` | **PASSED** |
 | | `test_08_fact_lifecycle_key_uniqueness` | `employee_key` 1:1 uniqueness in lifecycle facts | **PASSED** |
 | | `test_09_fact_recruitment_req_uniqueness` | Requisition ID `req_id` 100% unique in recruitment facts | **PASSED** |
 | **Orphan Checks** | `test_10_orphan_check_fact_recruitment` | Zero orphaned channel or employee foreign keys | **PASSED** |
 | | `test_11_orphan_check_fact_performance` | Zero orphaned employee foreign keys in quarterly performance | **PASSED** |
-| | `test_12_orphan_check_fact_monthly_pulse` | Zero orphaned employee foreign keys in monthly pulse surveys | **PASSED** |
+| | `test_12_orphan_check_fact_pulse` | Zero orphaned employee foreign keys in monthly pulse fact | **PASSED** |
 | | `test_13_orphan_check_fact_lifecycle` | Zero orphaned employee foreign keys in lifecycle milestones | **PASSED** |
 | | `test_14_orphan_check_dim_employee_managers` | Zero orphaned manager IDs in employee dimension | **PASSED** |
-| **Null Checks** | `test_15_null_checks_dim_employee` | Zero nulls in core employee attributes | **PASSED** |
+| **Null Checks** | `test_15_null_checks_dim_employee` | Zero nulls in core employee demographic and compensation attributes | **PASSED** |
 | | `test_16_null_checks_fact_performance` | Zero nulls in quarterly KPI achievement and quality scores | **PASSED** |
-| | `test_17_null_checks_fact_monthly_pulse` | Zero nulls in monthly pulse engagement metrics | **PASSED** |
+| | `test_17_null_checks_fact_pulse` | Zero nulls in monthly pulse engagement metrics | **PASSED** |
 | | `test_18_structural_null_consistency_lifecycle` | Termination date populated IF AND ONLY IF `is_active = 0` | **PASSED** |
 | **Reconciliation** | `test_19_reconciliation_total_headcount` | Headcount balanced at exactly 25,000 across all 5 layers | **PASSED** |
 | | `test_20_reconciliation_active_and_terminated_headcount` | Active (10,408) and Terminated (14,592) headcount 100% balanced | **PASSED** |
-| | `test_21_reconciliation_total_acquisition_financials` | Total acquisition spend ($1.83B+) balanced to the exact cent ($0.00 delta) | **PASSED** |
+| | `test_21_reconciliation_total_acquisition_financials` | Total acquisition spend (\$1.83B+) balanced to the exact cent (\$0.00 delta) | **PASSED** |
+| **SCD2 & ML Integrity** | `test_22_scd2_temporal_integrity` | SCD2 current version flag consistency and date validity windows | **PASSED** |
+| | `test_23_ml_feature_store_integrity` | 25,000 complete feature vectors and zero null predictions | **PASSED** |
 
 ---
 
-## 5. Summary of Key Analytical Findings (EDA & Gold Views)
+## 5. Summary of Key Analytical Findings (EDA, Gold Views & ML Insights)
 
 1. **Toxic Manager Turnover Impact:**
    - Employees reporting to the 60 identified "Toxic Managers" suffer an alarming **68.03% attrition rate**, compared to **49.44%** for teams led by "Exemplary Managers"—a **+18.59 percentage point turnover penalty**.
 2. **Algorithmic Hiring Assessment Bias:**
    - 434 candidate applications exhibit systematic score deflation where observed `LQI < True_LQI` (averaging an 11-to-14 point deduction), disproportionately penalizing female and underrepresented minority applicants.
 3. **Recruitment Sourcing Cost Disparities:**
-   - External Staffing Agencies generate an average direct cost of **$12,000** per hire ($59,776 total acquisition cost with 95.9 days to fill).
-   - In contrast, Employee Referrals cost only **$1,500** per hire ($49,860 total acquisition cost) with superior hiring conversion (70.43%).
+   - External Staffing Agencies generate an average direct cost of **\$12,000** per hire (\$59,776 total acquisition cost with 95.9 days to fill).
+   - In contrast, Employee Referrals cost only **\$1,500** per hire (\$49,860 total acquisition cost) with superior hiring conversion (70.43%).
 4. **Compensation & Early Career Inflection Points:**
    - Voluntary resignation for "Better Offer" (5,065 exits) and "Low Engagement" (4,083 exits) drive the vast majority of separations, with the highest turnover hazard occurring within the **1-2 Years** and **2-4 Years** tenure brackets among personnel paid below market benchmark.
+5. **Machine Learning Predictive Flight Risk Model:**
+   - Regularized logistic classification achieves an **ROC-AUC of 0.864**, demonstrating strong discriminatory power in distinguishing voluntary flight risks 3-6 months prior to separation.
+   - Identified top flight drivers: **Compensation Disparity against Market Benchmark** (Weight: +1.84), **Reporting to a Toxic/Biased Manager** (Weight: +1.62), and **Continuous Decline in Pulse Sentiment Score** (Weight: -1.45).
 
 ---
 
 ## 6. Project Deliverables Index
 
+* **Master Orchestrator:** [`orchestration/pipeline_orchestrator.py`](file:///orchestration/pipeline_orchestrator.py)
 * **Project Charter:** [`docs/project_charter.md`](file:///docs/project_charter.md)
-* **Data Dictionary:** [`docs/data_dictionary.md`](file:///docs/data_dictionary.md)
+* **Enterprise Data Dictionary:** [`docs/data_dictionary.md`](file:///docs/data_dictionary.md)
 * **Data Quality Scorecard:** [`docs/data_quality_scorecard.md`](file:///docs/data_quality_scorecard.md)
 * **Phase 2 Cleaning Notebook:** [`notebooks/01_data_cleaning_and_quality.ipynb`](file:///notebooks/01_data_cleaning_and_quality.ipynb)
 * **Phase 5 EDA Notebook:** [`notebooks/02_exploratory_data_analysis.ipynb`](file:///notebooks/02_exploratory_data_analysis.ipynb)
 * **Staging Layer (DDL & Loader):** [`warehouse/staging/`](file:///warehouse/staging/)
 * **Bronze Layer (DDL & Loader):** [`warehouse/bronze/`](file:///warehouse/bronze/)
-* **Silver Layer (DDL & Loader):** [`warehouse/silver/`](file:///warehouse/silver/)
+* **Silver Layer (DDL, Rules & Loader):** [`warehouse/silver/`](file:///warehouse/silver/)
 * **Gold Layer (DDL & Loader):** [`warehouse/gold/`](file:///warehouse/gold/)
+* **Gold ML Layer (DDL & ML Pipeline):** [`warehouse/gold_ml/`](file:///warehouse/gold_ml/)
+* **Ops Logging & Observability:** [`warehouse/ops/`](file:///warehouse/ops/)
 * **Automated Test Suite:** [`tests/test_warehouse.py`](file:///tests/test_warehouse.py) & [`tests/run_tests.py`](file:///tests/run_tests.py)

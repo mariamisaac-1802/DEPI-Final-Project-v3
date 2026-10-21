@@ -1,19 +1,22 @@
 -- =============================================================================
--- GOLD LAYER DDL & STORED PROCEDURE
--- Architecture: Medallion Data Warehouse - Gold Layer (Star Schema & Analytical Views)
+-- GOLD LAYER DDL & STORED PROCEDURE (DW-06, DW-07, DW-08, DW-09, DW-11)
+-- Architecture: Medallion Data Warehouse - Gold Star Schema & Analytical Views
 -- Components:
---   1. Dimension Tables: dim_employee, dim_department, dim_manager,
---                         dim_recruitment_channel, dim_date
---   2. Fact Tables: fact_recruitment, fact_performance, fact_monthly_pulse, fact_lifecycle
---   3. Analytical Views: vw_executive_workforce_kpi, vw_attrition_risk_analysis,
---                         vw_recruitment_efficiency_and_bias, vw_manager_impact_and_performance
+--   1. Conformed Dimensions: dim_employee, dim_department, dim_manager,
+--                             dim_recruitment_channel, dim_date
+--   2. Advanced SCD Type 2 Dimension: dim_employee_scd2 (DW-08)
+--   3. Fact Tables: fact_recruitment, fact_performance, fact_pulse (DW-09), fact_lifecycle
+--   4. Analytical Views: Executive KPIs, Attrition Risk, Sourcing Bias, Manager Impact
+--   5. Performance B-Tree Indexes (DW-11)
 -- =============================================================================
 
 -- =============================================================================
 -- 1. DIMENSION TABLES
 -- =============================================================================
 
--- 1.1 Dimension: dim_employee
+-- -----------------------------------------------------------------------------
+-- 1.1 Conformed Dimension: dim_employee (Current State / SCD Type 1 Snapshot)
+-- -----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS dim_employee (
     employee_key            INTEGER PRIMARY KEY AUTOINCREMENT,
     employee_id             VARCHAR(32) NOT NULL UNIQUE,
@@ -36,17 +39,75 @@ CREATE TABLE IF NOT EXISTS dim_employee (
     lqi                     DECIMAL(5,2) NOT NULL
 );
 
+CREATE INDEX IF NOT EXISTS idx_dim_emp_id ON dim_employee(employee_id);
 CREATE INDEX IF NOT EXISTS idx_dim_emp_dept ON dim_employee(department);
 CREATE INDEX IF NOT EXISTS idx_dim_emp_mgr ON dim_employee(manager_id);
+CREATE INDEX IF NOT EXISTS idx_dim_emp_role ON dim_employee(role);
 
--- 1.2 Dimension: dim_department
+-- -----------------------------------------------------------------------------
+-- 1.2 Full Date Dimension: dim_date (DW-07)
+-- -----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS dim_date (
+    date_key                INTEGER PRIMARY KEY,
+    full_date               DATE NOT NULL UNIQUE,
+    day_of_week             INTEGER NOT NULL,
+    day_name                VARCHAR(20) NOT NULL,
+    day_of_month            INTEGER NOT NULL,
+    day_of_year             INTEGER NOT NULL,
+    week_of_year            INTEGER NOT NULL,
+    month_number            INTEGER NOT NULL,
+    month_name              VARCHAR(20) NOT NULL,
+    quarter_number          INTEGER NOT NULL,
+    quarter_label           VARCHAR(10) NOT NULL,
+    year                    INTEGER NOT NULL,
+    year_month              VARCHAR(7) NOT NULL,
+    is_weekend              BOOLEAN NOT NULL,
+    is_month_end            BOOLEAN NOT NULL,
+    is_quarter_end          BOOLEAN NOT NULL,
+    fiscal_year             INTEGER NOT NULL,
+    fiscal_quarter          INTEGER NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_dim_date_ym ON dim_date(year_month);
+CREATE INDEX IF NOT EXISTS idx_dim_date_qtr ON dim_date(quarter_label);
+CREATE INDEX IF NOT EXISTS idx_dim_date_yr ON dim_date(year);
+
+-- -----------------------------------------------------------------------------
+-- 1.3 SCD Type 2 Dimension: dim_employee_scd2 (DW-08)
+-- Tracks historical role, department, compensation, and manager transitions
+-- -----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS dim_employee_scd2 (
+    scd_key                 INTEGER PRIMARY KEY AUTOINCREMENT,
+    employee_id             VARCHAR(32) NOT NULL,
+    department              VARCHAR(50) NOT NULL,
+    role                    VARCHAR(100) NOT NULL,
+    manager_id              VARCHAR(32) NOT NULL,
+    manager_category        VARCHAR(50) NOT NULL,
+    salary                  INTEGER NOT NULL,
+    salary_band             VARCHAR(30) NOT NULL,
+    valid_from              DATE NOT NULL,
+    valid_to                DATE NOT NULL,
+    is_current              BOOLEAN NOT NULL,
+    version                 INTEGER NOT NULL,
+    change_reason           VARCHAR(100) NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_scd2_emp ON dim_employee_scd2(employee_id);
+CREATE INDEX IF NOT EXISTS idx_scd2_current ON dim_employee_scd2(is_current);
+CREATE INDEX IF NOT EXISTS idx_scd2_timeline ON dim_employee_scd2(employee_id, valid_from, valid_to);
+
+-- -----------------------------------------------------------------------------
+-- 1.4 Dimension: dim_department
+-- -----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS dim_department (
     department_key          INTEGER PRIMARY KEY AUTOINCREMENT,
     department_name         VARCHAR(50) NOT NULL UNIQUE,
     headcount_total         INTEGER DEFAULT 0
 );
 
--- 1.3 Dimension: dim_manager
+-- -----------------------------------------------------------------------------
+-- 1.5 Dimension: dim_manager
+-- -----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS dim_manager (
     manager_key             INTEGER PRIMARY KEY AUTOINCREMENT,
     manager_id              VARCHAR(32) NOT NULL UNIQUE,
@@ -56,29 +117,25 @@ CREATE TABLE IF NOT EXISTS dim_manager (
     manager_category        VARCHAR(50) NOT NULL
 );
 
--- 1.4 Dimension: dim_recruitment_channel
+CREATE INDEX IF NOT EXISTS idx_dim_mgr_id ON dim_manager(manager_id);
+CREATE INDEX IF NOT EXISTS idx_dim_mgr_cat ON dim_manager(manager_category);
+
+-- -----------------------------------------------------------------------------
+-- 1.6 Dimension: dim_recruitment_channel
+-- -----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS dim_recruitment_channel (
     channel_key             INTEGER PRIMARY KEY AUTOINCREMENT,
     channel_name            VARCHAR(50) NOT NULL UNIQUE,
     channel_category        VARCHAR(50) NOT NULL
 );
 
--- 1.5 Dimension: dim_date
-CREATE TABLE IF NOT EXISTS dim_date (
-    date_key                INTEGER PRIMARY KEY,
-    full_date               DATE NOT NULL UNIQUE,
-    year                    INTEGER NOT NULL,
-    quarter                 INTEGER NOT NULL,
-    month                   INTEGER NOT NULL,
-    quarter_label           VARCHAR(10) NOT NULL,
-    year_month              VARCHAR(7) NOT NULL
-);
-
 -- =============================================================================
 -- 2. FACT TABLES
 -- =============================================================================
 
+-- -----------------------------------------------------------------------------
 -- 2.1 Fact: fact_recruitment
+-- -----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS fact_recruitment (
     fact_recruitment_id     INTEGER PRIMARY KEY AUTOINCREMENT,
     req_id                  VARCHAR(32) NOT NULL UNIQUE,
@@ -103,8 +160,11 @@ CREATE TABLE IF NOT EXISTS fact_recruitment (
 
 CREATE INDEX IF NOT EXISTS idx_f_rec_emp ON fact_recruitment(employee_key);
 CREATE INDEX IF NOT EXISTS idx_f_rec_chan ON fact_recruitment(channel_key);
+CREATE INDEX IF NOT EXISTS idx_f_rec_status ON fact_recruitment(pipeline_status);
 
+-- -----------------------------------------------------------------------------
 -- 2.2 Fact: fact_performance
+-- -----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS fact_performance (
     fact_performance_id         INTEGER PRIMARY KEY AUTOINCREMENT,
     employee_key                INTEGER NOT NULL REFERENCES dim_employee(employee_key),
@@ -124,23 +184,31 @@ CREATE TABLE IF NOT EXISTS fact_performance (
 CREATE INDEX IF NOT EXISTS idx_f_perf_emp ON fact_performance(employee_key);
 CREATE INDEX IF NOT EXISTS idx_f_perf_qtr ON fact_performance(quarter_label);
 
--- 2.3 Fact: fact_monthly_pulse
-CREATE TABLE IF NOT EXISTS fact_monthly_pulse (
+-- -----------------------------------------------------------------------------
+-- 2.3 Fact: fact_pulse (DW-09: True Monthly Grain Sentiment Fact Table)
+-- -----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS fact_pulse (
     fact_pulse_id               INTEGER PRIMARY KEY AUTOINCREMENT,
     employee_key                INTEGER NOT NULL REFERENCES dim_employee(employee_key),
+    date_key                    INTEGER NOT NULL REFERENCES dim_date(date_key),
     year_month                  VARCHAR(7) NOT NULL,
-    pulse_date                  DATE NOT NULL,
     month_number                INTEGER NOT NULL,
     monthly_pulse_score         DECIMAL(5,2) NOT NULL,
     culture_band                VARCHAR(20) NOT NULL,
     sentiment_status            VARCHAR(30) NOT NULL,
+    is_disengaged_flag          BOOLEAN NOT NULL,
+    rolling_3m_pulse_avg        DECIMAL(5,2),
     CONSTRAINT uq_fact_pulse UNIQUE (employee_key, year_month)
 );
 
-CREATE INDEX IF NOT EXISTS idx_f_pulse_emp ON fact_monthly_pulse(employee_key);
-CREATE INDEX IF NOT EXISTS idx_f_pulse_ym ON fact_monthly_pulse(year_month);
+CREATE INDEX IF NOT EXISTS idx_f_pulse_emp ON fact_pulse(employee_key);
+CREATE INDEX IF NOT EXISTS idx_f_pulse_date ON fact_pulse(date_key);
+CREATE INDEX IF NOT EXISTS idx_f_pulse_ym ON fact_pulse(year_month);
+CREATE INDEX IF NOT EXISTS idx_f_pulse_disengaged ON fact_pulse(is_disengaged_flag);
 
+-- -----------------------------------------------------------------------------
 -- 2.4 Fact: fact_lifecycle
+-- -----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS fact_lifecycle (
     fact_lifecycle_id       INTEGER PRIMARY KEY AUTOINCREMENT,
     employee_key            INTEGER NOT NULL UNIQUE REFERENCES dim_employee(employee_key),
@@ -173,7 +241,7 @@ CREATE INDEX IF NOT EXISTS idx_f_life_risk ON fact_lifecycle(risk_tier);
 DROP VIEW IF EXISTS vw_executive_workforce_kpi;
 CREATE VIEW vw_executive_workforce_kpi AS
 SELECT 
-    d.department,
+    e.department,
     COUNT(e.employee_key) AS total_headcount,
     SUM(CASE WHEN l.is_active = 1 THEN 1 ELSE 0 END) AS active_headcount,
     SUM(CASE WHEN l.is_active = 0 THEN 1 ELSE 0 END) AS terminated_headcount,
@@ -183,9 +251,8 @@ SELECT
     ROUND(AVG(l.total_tenure_months), 1) AS avg_tenure_months,
     ROUND(AVG(l.attrition_risk_score), 2) AS avg_attrition_risk_score
 FROM dim_employee e
-JOIN dim_employee d ON e.employee_key = d.employee_key
 JOIN fact_lifecycle l ON e.employee_key = l.employee_key
-GROUP BY d.department;
+GROUP BY e.department;
 
 -- View 2: Attrition Risk & Voluntary Separation Analysis
 DROP VIEW IF EXISTS vw_attrition_risk_analysis;
@@ -235,27 +302,3 @@ FROM dim_manager m
 JOIN dim_employee e ON m.manager_id = e.manager_id
 JOIN fact_lifecycle l ON e.employee_key = l.employee_key
 GROUP BY m.manager_category;
-
--- =============================================================================
--- STORED PROCEDURE DEFINITION: sp_load_gold
--- =============================================================================
-/*
-CREATE OR ALTER PROCEDURE sp_load_gold
-AS
-BEGIN
-    SET NOCOUNT ON;
-    
-    -- Load Dimensions and Fact Tables
-    DELETE FROM fact_lifecycle;
-    DELETE FROM fact_monthly_pulse;
-    DELETE FROM fact_performance;
-    DELETE FROM fact_recruitment;
-    DELETE FROM dim_date;
-    DELETE FROM dim_recruitment_channel;
-    DELETE FROM dim_manager;
-    DELETE FROM dim_department;
-    DELETE FROM dim_employee;
-    
-    PRINT 'Gold Star Schema dimensional model populated successfully.';
-END;
-*/
