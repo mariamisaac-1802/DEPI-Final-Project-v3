@@ -15,6 +15,8 @@ This repository houses the production-grade, end-to-end **Enterprise People Data
 
 The platform is engineered to be **completely environment-agnostic**, eliminating hardcoded file paths through relative Pathlib resolution, and deploys an enterprise **Medallion Data Architecture (Staging $\to$ Bronze $\to$ Silver $\to$ Gold $\to$ Gold ML)** with complete standard SQL DDL files, Python connection execution scripts, stored procedures, automated warehouse validation tests, ML feature stores, operational logging, and interactive Jupyter Notebooks.
 
+> 💡 **New to this project?** Read our beginner-friendly **[How to Run on Your Laptop & Plain-English Project Guide](file:///docs/how_to_run_and_project_guide.md)** for step-by-step local execution instructions and a simple, intuitive explanation of the entire architecture.
+
 ---
 
 ## 2. Repository Structure
@@ -203,6 +205,7 @@ py tests/run_tests.py
 
 ## 6. Project Deliverables Index
 
+* **Laptop Setup & Plain-English Guide:** [`docs/how_to_run_and_project_guide.md`](file:///docs/how_to_run_and_project_guide.md)
 * **Master Orchestrator:** [`orchestration/pipeline_orchestrator.py`](file:///orchestration/pipeline_orchestrator.py)
 * **Project Charter:** [`docs/project_charter.md`](file:///docs/project_charter.md)
 * **Enterprise Data Dictionary:** [`docs/data_dictionary.md`](file:///docs/data_dictionary.md)
