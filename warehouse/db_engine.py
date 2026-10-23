@@ -4,20 +4,21 @@ Manages Microsoft SQL Server connections, transactions, SQL script execution,
 and high-speed bulk ingestion via SQLAlchemy and pyodbc.
 """
 
-import sys
-import re
-from pathlib import Path
-from contextlib import contextmanager
-from typing import Optional, List
-import pandas as pd
-import pyodbc
-from sqlalchemy import create_engine
-from sqlalchemy.engine import Engine, Connection
+import sys # Lets Python work with system settings. It is used here to add the project folder to Python’s import path.
+import re # Lets Python work with regular expressions. It is used here to split SQL scripts into executable batches.
+from pathlib import Path # Lets Python work with file/folder paths correctly.
+from contextlib import contextmanager # Lets Python create context managers for resource management (like database connections).
+from typing import Optional, List # Lets Python understand optional values and lists for type hints.
+import pandas as pd 
+import pyodbc # Lets Python connect to Microsoft SQL Server using ODBC drivers.
+from sqlalchemy import create_engine # Lets Python create SQLAlchemy Engine objects for database connections and operations.
+from sqlalchemy.engine import Engine, Connection # Lets Python work with SQLAlchemy Engine and Connection objects for database operations.
 
 # Ensure parent directory is in sys.path
 BASE_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(BASE_DIR))
 
+# Load project settings and constants
 from config.settings import (
     SQL_SERVER_DB,
     SQL_SERVER_HOST,
