@@ -153,7 +153,7 @@ flowchart TD
 | :--- | :--- | :--- | :--- |
 | **Hardcoded Environment Dependencies** | High | Low | Enforce strict usage of `pathlib.Path` and centralized `config/settings.py` so the code executes anywhere. |
 | **Duplicate Ingestion Records in Timeseries** | Medium | High | Implement deterministic incremental upsert in Bronze and Silver using surrogate composite keys and latest timestamps. |
-| **Large Data Volume Performance Bottlenecks** | Medium | Medium | Optimize SQLite execution with WAL mode, chunked batch loading, and targeted index creation on surrogate keys. |
+| **Large Data Volume Performance Bottlenecks** | Medium | Medium | Optimize Microsoft SQL Server execution with fast_executemany, chunked batch loading, and targeted index creation on surrogate keys. |
 | **Schema Drift & Data Type Discrepancies** | High | Low | Isolate raw landing into Staging (`NVARCHAR(255)`), enforce casting in Bronze, and assert strict constraints in Silver. |
 
 ---

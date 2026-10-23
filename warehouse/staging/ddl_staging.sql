@@ -1,14 +1,21 @@
 -- =============================================================================
--- STAGING LAYER DDL & STORED PROCEDURE
--- Architecture: Medallion Data Warehouse - Staging Layer
+-- STAGING LAYER DDL (DW-03)
+-- Architecture: Medallion Data Warehouse - Staging Layer (Microsoft SQL Server)
 -- Ingestion Strategy: Truncate + Insert
 -- Data Type Rule: ALL columns defined strictly as NVARCHAR(255)
+-- =============================================================================
+-- CAUTION: RUN ONCE DURING INITIAL ENVIRONMENT SETUP ONLY!
+-- Executing this script tests whether the tables pre-exist and will DROP and
+-- RECREATE them, causing PERMANENT LOSS of all previously loaded data.
+-- Do NOT execute this script in an operational run unless an intentional,
+-- full schema wipe and re-initialization is required.
 -- =============================================================================
 
 -- -----------------------------------------------------------------------------
 -- 1. Table: stg_recruitment
 -- -----------------------------------------------------------------------------
-DROP TABLE IF EXISTS stg_recruitment;
+IF OBJECT_ID('dbo.stg_recruitment', 'U') IS NOT NULL DROP TABLE dbo.stg_recruitment;
+GO
 CREATE TABLE stg_recruitment (
     Req_ID                  NVARCHAR(255),
     Candidate_ID            NVARCHAR(255),
@@ -33,11 +40,13 @@ CREATE TABLE stg_recruitment (
     Education_Level         NVARCHAR(255),
     stg_loaded_at           NVARCHAR(255)
 );
+GO
 
 -- -----------------------------------------------------------------------------
 -- 2. Table: stg_employee_master
 -- -----------------------------------------------------------------------------
-DROP TABLE IF EXISTS stg_employee_master;
+IF OBJECT_ID('dbo.stg_employee_master', 'U') IS NOT NULL DROP TABLE dbo.stg_employee_master;
+GO
 CREATE TABLE stg_employee_master (
     Employee_ID             NVARCHAR(255),
     Candidate_ID            NVARCHAR(255),
@@ -59,11 +68,13 @@ CREATE TABLE stg_employee_master (
     LQI                     NVARCHAR(255),
     stg_loaded_at           NVARCHAR(255)
 );
+GO
 
 -- -----------------------------------------------------------------------------
 -- 3. Table: stg_performance_timeseries
 -- -----------------------------------------------------------------------------
-DROP TABLE IF EXISTS stg_performance_timeseries;
+IF OBJECT_ID('dbo.stg_performance_timeseries', 'U') IS NOT NULL DROP TABLE dbo.stg_performance_timeseries;
+GO
 CREATE TABLE stg_performance_timeseries (
     Employee_ID             NVARCHAR(255),
     Quarter_Label           NVARCHAR(255),
@@ -75,11 +86,13 @@ CREATE TABLE stg_performance_timeseries (
     Skill_Acquisition_Score NVARCHAR(255),
     stg_loaded_at           NVARCHAR(255)
 );
+GO
 
 -- -----------------------------------------------------------------------------
 -- 4. Table: stg_lifecycle_retention
 -- -----------------------------------------------------------------------------
-DROP TABLE IF EXISTS stg_lifecycle_retention;
+IF OBJECT_ID('dbo.stg_lifecycle_retention', 'U') IS NOT NULL DROP TABLE dbo.stg_lifecycle_retention;
+GO
 CREATE TABLE stg_lifecycle_retention (
     Employee_ID             NVARCHAR(255),
     Employment_Status       NVARCHAR(255),
@@ -95,11 +108,13 @@ CREATE TABLE stg_lifecycle_retention (
     Attrition_Risk_Score    NVARCHAR(255),
     stg_loaded_at           NVARCHAR(255)
 );
+GO
 
 -- -----------------------------------------------------------------------------
 -- 5. Table: stg_monthly_pulse_timeseries
 -- -----------------------------------------------------------------------------
-DROP TABLE IF EXISTS stg_monthly_pulse_timeseries;
+IF OBJECT_ID('dbo.stg_monthly_pulse_timeseries', 'U') IS NOT NULL DROP TABLE dbo.stg_monthly_pulse_timeseries;
+GO
 CREATE TABLE stg_monthly_pulse_timeseries (
     Employee_ID             NVARCHAR(255),
     Year_Month              NVARCHAR(255),
@@ -109,24 +124,4 @@ CREATE TABLE stg_monthly_pulse_timeseries (
     Culture_Band            NVARCHAR(255),
     stg_loaded_at           NVARCHAR(255)
 );
-
--- =============================================================================
--- STORED PROCEDURE DEFINITION: sp_load_staging
--- In standard T-SQL / ANSI SQL engines, this procedure truncates staging tables.
--- =============================================================================
-/*
-CREATE OR ALTER PROCEDURE sp_load_staging
-AS
-BEGIN
-    SET NOCOUNT ON;
-    
-    -- Truncate all raw staging tables
-    DELETE FROM stg_recruitment;
-    DELETE FROM stg_employee_master;
-    DELETE FROM stg_performance_timeseries;
-    DELETE FROM stg_lifecycle_retention;
-    DELETE FROM stg_monthly_pulse_timeseries;
-    
-    PRINT 'Staging tables truncated successfully.';
-END;
-*/
+GO

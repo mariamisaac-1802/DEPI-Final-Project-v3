@@ -39,7 +39,6 @@ This notebook is **environment-agnostic** and resolves all data connections dyna
 cells.append(nbf.v4.new_code_cell("""# 1. Environment-Agnostic Setup and Imports
 from pathlib import Path
 import sys
-import sqlite3
 import pandas as pd
 import numpy as np
 import matplotlib.pyplot as plt
@@ -53,35 +52,73 @@ plt.rcParams['font.size'] = 11
 PROJECT_ROOT = Path.cwd().parent if Path.cwd().name == 'notebooks' else Path.cwd()
 sys.path.insert(0, str(PROJECT_ROOT))
 
-from config.settings import DB_PATH
+from config.settings import DB_PATH, SQL_SERVER_HOST, SQL_SERVER_DB
 from warehouse.db_engine import query_df
 
-print(f"Connecting to Data Warehouse at: {DB_PATH}")
-print(f"Database Exists: {DB_PATH.exists()}")
+print(f"Connected to Data Warehouse on Microsoft SQL Server: {SQL_SERVER_HOST} [{SQL_SERVER_DB}]")
 """))
 
 # Cell 2: Load Gold Analytical Datasets
 cells.append(nbf.v4.new_code_cell("""# 2. Extract Gold Analytical Datasets
-# We query the Gold Dimensional Star Schema and Pre-aggregated Views
-df_emp = query_df("SELECT * FROM dim_employee;", db_path=DB_PATH)
-df_rec = query_df("SELECT * FROM fact_recruitment;", db_path=DB_PATH)
-df_life = query_df("SELECT * FROM fact_lifecycle;", db_path=DB_PATH)
-df_perf = query_df("SELECT * FROM fact_performance;", db_path=DB_PATH)
-df_pulse = query_df("SELECT * FROM fact_monthly_pulse;", db_path=DB_PATH)
-df_channels = query_df("SELECT * FROM dim_recruitment_channel;", db_path=DB_PATH)
-df_managers = query_df("SELECT * FROM dim_manager;", db_path=DB_PATH)
+# We query the Gold Dimensional Star Schema and Power BI Consumption Views
+df_emp = query_df("SELECT * FROM vw_dim_employee;", db_path=DB_PATH)
+df_rec = query_df("SELECT * FROM vw_fact_recruitment;", db_path=DB_PATH)
+df_life = query_df("SELECT * FROM vw_fact_lifecycle;", db_path=DB_PATH)
+df_perf = query_df("SELECT * FROM vw_fact_performance;", db_path=DB_PATH)
+df_pulse = query_df("SELECT * FROM vw_fact_pulse;", db_path=DB_PATH)
+df_channels = query_df("SELECT * FROM vw_dim_recruitment_channel;", db_path=DB_PATH)
+df_managers = query_df("SELECT * FROM vw_dim_manager;", db_path=DB_PATH)
 
-# Views
-vw_workforce = query_df("SELECT * FROM vw_executive_workforce_kpi;", db_path=DB_PATH)
-vw_rec_eff = query_df("SELECT * FROM vw_recruitment_efficiency_and_bias;", db_path=DB_PATH)
-vw_mgr_impact = query_df("SELECT * FROM vw_manager_impact_and_performance;", db_path=DB_PATH)
+# Aggregated Analytical Summaries from Power BI Views
+vw_workforce = query_df('''
+    SELECT 
+        e.department,
+        COUNT(DISTINCT e.employee_key) AS total_headcount,
+        SUM(CASE WHEN l.is_active = 1 THEN 1 ELSE 0 END) AS active_headcount,
+        SUM(CASE WHEN l.is_active = 0 THEN 1 ELSE 0 END) AS terminated_headcount,
+        ROUND(AVG(CAST(e.base_salary AS FLOAT)), 2) AS avg_base_salary,
+        ROUND(AVG(CAST(l.final_salary AS FLOAT)), 2) AS avg_final_salary,
+        ROUND(AVG(CAST(l.total_tenure_months AS FLOAT)), 2) AS avg_tenure_months
+    FROM vw_dim_employee e
+    LEFT JOIN vw_fact_lifecycle l ON e.employee_key = l.employee_key
+    GROUP BY e.department;
+''', db_path=DB_PATH)
 
-print("Successfully loaded Gold Star Schema tables:")
-print(f" - dim_employee:      {len(df_emp):>7,d} rows")
-print(f" - fact_recruitment:   {len(df_rec):>7,d} rows")
-print(f" - fact_lifecycle:     {len(df_life):>7,d} rows")
-print(f" - fact_performance:   {len(df_perf):>7,d} rows")
-print(f" - fact_monthly_pulse: {len(df_pulse):>7,d} rows")
+vw_rec_eff = query_df('''
+    SELECT 
+        c.channel_name,
+        COUNT(*) AS total_applications,
+        SUM(CASE WHEN r.pipeline_status = 'Hired' THEN 1 ELSE 0 END) AS total_hired,
+        ROUND(CAST(SUM(CASE WHEN r.pipeline_status = 'Hired' THEN 1 ELSE 0 END) AS FLOAT) / COUNT(*) * 100.0, 2) AS conversion_rate_pct,
+        ROUND(AVG(CAST(r.sourcing_cost AS FLOAT)), 2) AS avg_sourcing_cost,
+        ROUND(AVG(CAST(r.cost_of_vacancy AS FLOAT)), 2) AS avg_cost_of_vacancy,
+        ROUND(AVG(CAST(r.total_acquisition_cost AS FLOAT)), 2) AS avg_total_acquisition_cost,
+        ROUND(AVG(CAST(r.days_to_fill AS FLOAT)), 2) AS avg_days_to_fill
+    FROM vw_fact_recruitment r
+    JOIN vw_dim_recruitment_channel c ON r.channel_key = c.channel_key
+    GROUP BY c.channel_name;
+''', db_path=DB_PATH)
+
+vw_mgr_impact = query_df('''
+    SELECT 
+        m.manager_category,
+        COUNT(DISTINCT m.manager_id) AS total_managers,
+        COUNT(DISTINCT e.employee_key) AS managed_headcount,
+        SUM(CASE WHEN l.is_active = 0 THEN 1 ELSE 0 END) AS total_attritions,
+        ROUND(CAST(SUM(CASE WHEN l.is_active = 0 THEN 1 ELSE 0 END) AS FLOAT) / COUNT(DISTINCT e.employee_key) * 100.0, 2) AS team_attrition_rate_pct,
+        ROUND(AVG(CAST(l.attrition_risk_score AS FLOAT)), 2) AS avg_team_attrition_risk
+    FROM vw_dim_manager m
+    LEFT JOIN vw_dim_employee e ON m.manager_id = e.manager_id
+    LEFT JOIN vw_fact_lifecycle l ON e.employee_key = l.employee_key
+    GROUP BY m.manager_category;
+''', db_path=DB_PATH)
+
+print("Successfully loaded Gold Star Schema tables & Power BI Views:")
+print(f" - vw_dim_employee:      {len(df_emp):>7,d} rows")
+print(f" - vw_fact_recruitment:   {len(df_rec):>7,d} rows")
+print(f" - vw_fact_lifecycle:     {len(df_life):>7,d} rows")
+print(f" - vw_fact_performance:   {len(df_perf):>7,d} rows")
+print(f" - vw_fact_pulse:         {len(df_pulse):>7,d} rows")
 """))
 
 # Cell 3: Pillar 1 Markdown
@@ -206,8 +243,8 @@ bias_by_gender = query_df('''
     SELECT 
         Gender,
         COUNT(*) AS total_candidates,
-        SUM(Bias_Flag) AS biased_candidates,
-        ROUND(CAST(SUM(Bias_Flag) AS FLOAT) / COUNT(*) * 100.0, 2) AS bias_incident_rate_pct,
+        SUM(CAST(Bias_Flag AS INT)) AS biased_candidates,
+        ROUND(CAST(SUM(CAST(Bias_Flag AS INT)) AS FLOAT) / COUNT(*) * 100.0, 2) AS bias_incident_rate_pct,
         ROUND(AVG(CASE WHEN Bias_Flag = 1 THEN LQI_Bias_Deflation ELSE 0 END), 2) AS avg_lqi_deflation_pts
     FROM slv_recruitment
     GROUP BY Gender;
@@ -220,8 +257,8 @@ bias_by_eth = query_df('''
     SELECT 
         Ethnicity,
         COUNT(*) AS total_candidates,
-        SUM(Bias_Flag) AS biased_candidates,
-        ROUND(CAST(SUM(Bias_Flag) AS FLOAT) / COUNT(*) * 100.0, 2) AS bias_incident_rate_pct,
+        SUM(CAST(Bias_Flag AS INT)) AS biased_candidates,
+        ROUND(CAST(SUM(CAST(Bias_Flag AS INT)) AS FLOAT) / COUNT(*) * 100.0, 2) AS bias_incident_rate_pct,
         ROUND(AVG(CASE WHEN Bias_Flag = 1 THEN LQI_Bias_Deflation ELSE 0 END), 2) AS avg_lqi_deflation_pts
     FROM slv_recruitment
     GROUP BY Ethnicity
@@ -371,7 +408,7 @@ Based on rigorous data engineering and analytics across the 820,000+ records in 
    - *Action:* Retrain and recalibrate the hiring assessment algorithm using `True_LQI` as ground truth to prevent adverse impact and ensure EEOC compliance.
 
 2. **Intervene on Toxic & Biased Managers:**
-   - Employees managed by "Bad Managers" suffer a **68.03% attrition rate**, compared to **49.44%** under Exemplary managers—a +18.6 percentage point penalty.
+   - Employees managed by "Bad Managers" suffer a **68.03% attrition rate**, compared to **49.44%** under Exemplary managers -- a +18.6 percentage point penalty.
    - *Action:* Implement mandatory management 360-degree feedback reviews and leadership coaching for the 60 identified toxic managers, with reallocation of team reporting lines.
 
 3. **Reallocate Recruitment Sourcing Spend:**

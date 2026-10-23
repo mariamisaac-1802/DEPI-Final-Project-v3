@@ -20,10 +20,15 @@ Before you start, make sure you have the following installed on your laptop:
      py --version
      ```
    - If not installed, download from [python.org](https://www.python.org/downloads/) (make sure to check the box **"Add Python to PATH"** during installation).
-2. **Git**:
+2. **Microsoft SQL Server & ODBC Driver**:
+   - Install **Microsoft SQL Server 2019/2022** or **SQL Server Express** (default instance: `.\SQLEXPRESS` or `localhost`).
+   - Install **ODBC Driver 18 for SQL Server** (or Driver 17).
+   - *Database Initialization:* Run [`warehouse/init_warehouse.sql`](file:///warehouse/init_warehouse.sql) in SQL Server Management Studio (SSMS), Azure Data Studio, or sqlcmd to automatically create the database `hire_to_retire_dw` and its layered schemas (`staging`, `bronze`, `silver`, `gold`, `gold_ml`, `ops`).
+   > ⚠️ **CAUTION ON DDL FILES:** Every layer DDL script tests whether tables pre-exist and will DROP and RECREATE them. DDL scripts are intended to be run **ONCE** during initial setup so you never inadvertently lose data. The operational Python loaders automatically check `sys.tables` and preserve existing tables.
+3. **Git**:
    - Check if installed: `git --version`
    - Download from [git-scm.com](https://git-scm.com/) if needed.
-3. **A Code Editor (Recommended: VS Code)**:
+4. **A Code Editor (Recommended: VS Code)**:
    - Download [VS Code](https://code.visualstudio.com/) for viewing files and running Jupyter notebooks.
 
 ---
@@ -94,9 +99,9 @@ python orchestration/pipeline_orchestrator.py
 #### What Happens When You Run This?
 The master orchestrator will automatically execute all 6 stages sequentially with live progress bars, retry logic, and error handling:
 1. **Stage 1: Staging** – Reads all 821,006 raw rows into the staging tables (`stg_*`) in ~11 seconds.
-2. **Stage 2: Bronze** – Appends raw history, tags batch IDs and timestamps into bronze tables (`brz_*`) in ~33 seconds.
+2. **Stage 2: Bronze** – Loads data incrementally using **upsert (T-SQL MERGE on natural keys)** with batch audit tracking into bronze tables (`brz_*`) in ~55 seconds.
 3. **Stage 3: Silver** – Cleans typos, fixes invalid formats, dedupes 10,952 repeated records, and applies business rules into silver tables (`slv_*`) in ~28 seconds.
-4. **Stage 4: Gold** – Builds the Star Schema (5 dimensions including SCD Type 2 history, 4 facts, full 2018-2026 calendar, and 4 analytical views) in ~58 seconds.
+4. **Stage 4: Gold** – Builds the Star Schema (5 dimensions including SCD Type 2 history, 4 facts, full 2018-2026 calendar, and 1:1 Power BI views `vw_dim_*`, `vw_fact_*`) in ~58 seconds.
 5. **Stage 5: Gold ML** – Aggregates 25,000 employee feature vectors, trains a regularized flight risk model (ROC-AUC: 0.86), and predicts attrition probability for every employee in ~3 seconds.
 6. **Stage 6: Automated Tests** – Executes all 23 validation and data quality checks in ~2 seconds.
 
@@ -110,31 +115,30 @@ If you want to run or inspect individual layers one by one, use these commands:
 | Layer | Command | What It Does |
 | :--- | :--- | :--- |
 | **Stage 1: Staging** | `python warehouse/staging/load_staging.py` | 1:1 raw ingestion into `NVARCHAR(255)` tables |
-| **Stage 2: Bronze** | `python warehouse/bronze/load_bronze.py` | Append-only history with batch tracking & watermarks |
+| **Stage 2: Bronze** | `python warehouse/bronze/load_bronze.py` | Incremental upsert (`MERGE`) with batch audit & watermarks |
 | **Stage 3: Silver** | `python warehouse/silver/load_silver.py` | Conformed business entities, typing & deduplication |
-| **Stage 4: Gold** | `python warehouse/gold/load_gold.py` | Star Schema, Full `dim_date`, SCD2, & true monthly pulse |
+| **Stage 4: Gold** | `python warehouse/gold/load_gold.py` | Star Schema, Full `dim_date`, SCD2, & Power BI consumption views |
 | **Stage 5: Gold ML** | `python warehouse/gold_ml/train_and_predict.py`| Feature engineering, model training & employee scoring |
 | **Stage 6: Tests** | `python tests/run_tests.py` | 23 Automated data quality and reconciliation tests |
 
 ---
 
 ### 1.7 Step 6: How to Explore the Database Visually
-The entire warehouse is stored in a clean, portable SQLite database file:
-`data/warehouse/hire_to_retire_dw.db`
+The entire warehouse is hosted in an enterprise **Microsoft SQL Server** database:
+`hire_to_retire_dw` (Default Server: `.\SQLEXPRESS` or `localhost`).
 
-To browse tables, look at records, and run custom SQL queries visually:
-1. Download the free tool **[DB Browser for SQLite](https://sqlitebrowser.org/dl/)** (or install the **SQLite Viewer** extension in VS Code).
-2. Open DB Browser for SQLite $\to$ Click **Open Database** $\to$ Navigate to `DEPI-Final-Project-v2/data/warehouse/hire_to_retire_dw.db`.
-3. Click on the **"Browse Data"** tab to see any table (`dim_employee`, `fact_pulse`, `ml_predictions_attrition`, etc.).
-4. Click on the **"Execute SQL"** tab to run queries!
+To browse tables, inspect dimensional models, and run custom T-SQL queries visually:
+1. Open **[SQL Server Management Studio (SSMS)](https://learn.microsoft.com/en-us/sql/ssms/download-sql-server-management-studio-ssms)**, **Azure Data Studio**, or the **SQL Server (mssql)** extension in VS Code.
+2. Connect to server `.\SQLEXPRESS` (or `localhost`) with **Windows Authentication** (or SQL Server Authentication if configured).
+3. Expand **Databases** $\to$ **`hire_to_retire_dw`** $\to$ **Tables** to see all tables across Staging (`stg_*`), Bronze (`brz_*`), Silver (`slv_*`), Gold (`dim_*`, `fact_*`), ML (`ml_*`), and Operations (`ops_*`).
+4. Click **New Query** to run analytical queries!
 
 #### Cool Sample Queries You Can Run:
 ```sql
 -- 1. See the top 10 employees highest at risk of quitting
-SELECT employee_id, predicted_attrition_risk_score, predicted_risk_tier, actual_status 
+SELECT TOP 10 employee_id, predicted_attrition_risk_score, predicted_risk_tier, actual_status 
 FROM ml_predictions_attrition 
-ORDER BY predicted_attrition_risk_score DESC 
-LIMIT 10;
+ORDER BY predicted_attrition_risk_score DESC;
 
 -- 2. Compare attrition rate between Toxic Managers and Exemplary Managers
 SELECT 
@@ -264,7 +268,7 @@ Instead of an annual average satisfaction score, `fact_pulse` records the sentim
 ### 2.5 Quick Reference of Tables in the Database
 
 ```text
-Database: hire_to_retire_dw.db (SQLite 3)
+Database: hire_to_retire_dw (Microsoft SQL Server)
 │
 ├── Staging Layer (Raw, NVARCHAR 255)
 │   ├── stg_recruitment
@@ -288,27 +292,38 @@ Database: hire_to_retire_dw.db (SQLite 3)
 │   ├── slv_lifecycle
 │   └── slv_monthly_pulse
 │
-├── Gold Layer (Star Schema, SCD2 & Views)
-│   ├── dim_employee
-│   ├── dim_employee_scd2         <-- (SCD Type 2 Timeline)
-│   ├── dim_date                  <-- (Full 2018-2026 Calendar)
-│   ├── dim_department
-│   ├── dim_manager
-│   ├── dim_recruitment_channel
-│   ├── fact_recruitment
-│   ├── fact_performance
-│   ├── fact_pulse                <-- (True Monthly Grain Sentiment)
-│   ├── fact_lifecycle
-│   └── 4 Analytical Views:
-│       ├── v_executive_people_overview
-│       ├── v_manager_effectiveness_matrix
-│       ├── v_recruitment_funnel_and_bias
-│       └── v_attrition_risk_factors
+├── Gold Layer (Star Schema, SCD2 & Power BI Consumption Views)
+│   ├── Physical Tables:
+│   │   ├── dim_employee
+│   │   ├── dim_employee_scd2         <-- (SCD Type 2 Timeline)
+│   │   ├── dim_date                  <-- (Full 2018-2026 Calendar)
+│   │   ├── dim_department
+│   │   ├── dim_manager
+│   │   ├── dim_recruitment_channel
+│   │   ├── fact_recruitment
+│   │   ├── fact_performance
+│   │   ├── fact_pulse                <-- (True Monthly Grain Sentiment)
+│   │   └── fact_lifecycle
+│   └── 1:1 Power BI Consumption Views:
+│       ├── vw_dim_employee
+│       ├── vw_dim_date
+│       ├── vw_dim_employee_scd2
+│       ├── vw_dim_department
+│       ├── vw_dim_manager
+│       ├── vw_dim_recruitment_channel
+│       ├── vw_fact_recruitment
+│       ├── vw_fact_performance
+│       ├── vw_fact_pulse
+│       └── vw_fact_lifecycle
 │
-├── Gold ML Layer (Predictive Modeling)
-│   ├── ml_feature_employee_attrition  <-- (25 Aggregated Features)
-│   ├── ml_predictions_attrition       <-- (Flight Risk Scores & Probabilities)
-│   └── ml_model_metadata              <-- (Model Registry: ROC-AUC 0.8585)
+├── Gold ML Layer (Predictive Modeling & Power BI Views)
+│   ├── Physical Tables:
+│   │   ├── ml_feature_employee_attrition  <-- (25 Aggregated Features)
+│   │   ├── ml_predictions_attrition       <-- (Flight Risk Scores & Probabilities)
+│   │   └── ml_model_metadata              <-- (Model Registry: ROC-AUC 0.8585)
+│   └── Power BI Consumption Views:
+│       ├── vw_ml_predictions_attrition
+│       └── vw_ml_feature_employee_attrition
 │
 └── Operations & Governance Layer
     ├── ops_pipeline_run               <-- (Pipeline Execution Runs)

@@ -1,6 +1,6 @@
 import sys
 
-modules = ['pandas', 'numpy', 'sqlite3', 'openpyxl', 'pyarrow', 'matplotlib', 'seaborn']
+modules = ['pandas', 'numpy', 'pyodbc', 'sqlalchemy', 'openpyxl', 'pyarrow', 'matplotlib', 'seaborn']
 for mod in modules:
     try:
         __import__(mod)

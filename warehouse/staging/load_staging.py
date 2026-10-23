@@ -41,9 +41,13 @@ def load_staging(run_id: Optional[str] = None, ops_logger: Optional[OpsLogger] =
         
     task_id = ops_logger.start_task(run_id, "STAGING", "Load_All_Staging_Tables")
 
-    # Step 1: Ensure DDL schema is applied
-    print(f"Applying Staging DDL from: {DDL_FILE.name}")
-    execute_sql_file(DDL_FILE)
+    # Step 1: Ensure Staging tables exist without dropping if already present
+    with get_connection() as check_conn:
+        cur = check_conn.cursor()
+        cur.execute("SELECT 1 FROM sys.tables WHERE name = 'stg_recruitment';")
+        if not cur.fetchone():
+            print(f"Applying initial Staging DDL from: {DDL_FILE.name}")
+            execute_sql_file(DDL_FILE, conn=check_conn)
     
     # Step 2: 1:1 Ingestion for each operational sheet
     staging_mapping = [

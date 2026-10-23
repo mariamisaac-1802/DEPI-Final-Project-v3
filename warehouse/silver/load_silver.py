@@ -46,16 +46,18 @@ def load_silver(run_id: Optional[str] = None, ops_logger: Optional[OpsLogger] = 
 
     task_id = ops_logger.start_task(run_id, "SILVER", "Clean_And_Conform_All_Silver_Tables")
     
-    # Step 1: Ensure Silver DDL schema is applied
-    print(f"Applying Silver DDL from: {DDL_FILE.name}")
-    execute_sql_file(DDL_FILE)
-    
     total_read = 0
     total_written = 0
 
     try:
         with get_connection() as conn:
             cursor = conn.cursor()
+            
+            # Step 1: Ensure Silver DDL schema is applied if not already created
+            cursor.execute("SELECT 1 FROM sys.tables WHERE name = 'slv_recruitment';")
+            if not cursor.fetchone():
+                print(f"Applying initial Silver DDL from: {DDL_FILE.name}")
+                execute_sql_file(DDL_FILE, conn=conn)
             
             # -----------------------------------------------------------------
             # 1. Transform & Clean Recruitment

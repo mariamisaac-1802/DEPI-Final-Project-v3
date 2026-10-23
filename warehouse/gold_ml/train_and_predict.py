@@ -82,13 +82,19 @@ def train_and_predict(run_id: Optional[str] = None, ops_logger: Optional[OpsLogg
 
     task_id = ops_logger.start_task(run_id, "GOLD_ML", "Build_Features_And_Train_Model")
 
-    # Step 1: Ensure ML DDL is applied
-    print(f"Applying Gold ML DDL from: {DDL_FILE.name}")
-    execute_sql_file(DDL_FILE)
-
     try:
         with get_connection() as conn:
             cursor = conn.cursor()
+
+            # Step 1: Ensure ML DDL is applied if not already created
+            cursor.execute("SELECT 1 FROM sys.tables WHERE name = 'ml_feature_employee_attrition';")
+            if not cursor.fetchone():
+                print(f"Applying initial Gold ML DDL from: {DDL_FILE.name}")
+                execute_sql_file(DDL_FILE, conn=conn)
+            else:
+                cursor.execute("SELECT 1 FROM sys.views WHERE name = 'vw_ml_predictions_attrition';")
+                if not cursor.fetchone():
+                    execute_sql_file(DDL_FILE, conn=conn)
             
             cursor.execute("DELETE FROM ml_predictions_attrition;")
             cursor.execute("DELETE FROM ml_feature_employee_attrition;")
@@ -120,10 +126,8 @@ def train_and_predict(run_id: Optional[str] = None, ops_logger: Optional[OpsLogg
             df_pulse_agg = pd.read_sql_query("""
                 SELECT 
                     employee_key,
-                    ROUND(AVG(monthly_pulse_score), 2) AS avg_pulse_score,
-                    ROUND(COALESCE(
-                        SQRT(AVG(monthly_pulse_score * monthly_pulse_score) - AVG(monthly_pulse_score) * AVG(monthly_pulse_score)), 0
-                    ), 2) AS pulse_volatility
+                    ROUND(AVG(CAST(monthly_pulse_score AS FLOAT)), 2) AS avg_pulse_score,
+                    ROUND(COALESCE(STDEVP(CAST(monthly_pulse_score AS FLOAT)), 0.0), 2) AS pulse_volatility
                 FROM fact_pulse
                 GROUP BY employee_key;
             """, conn)
@@ -254,8 +258,9 @@ def train_and_predict(run_id: Optional[str] = None, ops_logger: Optional[OpsLogg
             # 4. Register Model Metadata
             # -----------------------------------------------------------------
             model_id = f"MDL_ATTRITION_{datetime.now().strftime('%Y%m%d_%H%M%S')}"
+            cursor.execute("DELETE FROM ml_model_metadata WHERE model_id = ?;", (model_id,))
             cursor.execute("""
-                INSERT OR REPLACE INTO ml_model_metadata (
+                INSERT INTO ml_model_metadata (
                     model_id, model_name, algorithm_type, feature_count, total_samples,
                     train_samples, test_samples, metric_accuracy, metric_precision,
                     metric_recall, metric_f1_score, metric_roc_auc, trained_at, status

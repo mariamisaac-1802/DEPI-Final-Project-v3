@@ -1,7 +1,7 @@
 # Enterprise Hire-to-Retire (H2R) Data Warehouse & People Analytics Platform
 
 [![Python](https://img.shields.io/badge/Python-3.10%2B-blue.svg)](https://www.python.org/)
-[![Database](https://img.shields.io/badge/Database-SQLite%203%20%7C%20Standard%20SQL-green.svg)](https://www.sqlite.org/)
+[![Database](https://img.shields.io/badge/Database-Microsoft%20SQL%20Server-CC292B.svg)](https://www.microsoft.com/sql-server)
 [![Architecture](https://img.shields.io/badge/Architecture-Medallion%20(Staging%20%7C%20Bronze%20%7C%20Silver%20%7C%20Gold%20%7C%20ML)-purple.svg)]()
 [![Automated Tests](https://img.shields.io/badge/Tests-23%2F23%20Passed%20(100%25)-brightgreen.svg)]()
 [![Quality Score](https://img.shields.io/badge/Data%20Quality-99.95%25%20Certified-success.svg)]()
@@ -30,8 +30,7 @@ Graduation Project_DEPI/
 ├── data/
 │   ├── raw/                                 # Fast CSV cache extracted from raw Excel worksheets (820K+ rows)
 │   ├── cleaned/                             # Cleaned intermediate extracts
-│   └── warehouse/
-│       └── hire_to_retire_dw.db             # Enterprise Data Warehouse SQLite database
+│   └── warehouse/                           # Local data directory (Data Warehouse hosted in Microsoft SQL Server)
 │
 ├── docs/
 │   ├── project_charter.md                   # Formal Project Charter: Problem Statement, Stakeholders, KPIs
@@ -46,28 +45,29 @@ Graduation Project_DEPI/
 │   └── pipeline_orchestrator.py             # Master Pipeline Orchestrator (Stages 1-6 with retry & backoff)
 │
 ├── warehouse/
-│   ├── db_engine.py                         # Environment-agnostic SQLite connection, WAL mode & SQL script runner
+│   ├── init_warehouse.sql                   # Initialization script: Creates database & schemas (staging, bronze, silver, gold, gold_ml, ops)
+│   ├── db_engine.py                         # Environment-agnostic Microsoft SQL Server connection, SQLAlchemy engine & script runner
 │   ├── orchestrator.py                      # Standalone orchestrator runner
 │   │
 │   ├── staging/                             # DW-03: Staging Layer
-│   │   ├── ddl_staging.sql                  # Staging DDL: ALL columns NVARCHAR(255) + sp_load_staging
+│   │   ├── ddl_staging.sql                  # Staging DDL: ALL columns NVARCHAR(255) (Pre-existence drop check + run-once caution)
 │   │   └── load_staging.py                  # Python loader: Truncate + Insert execution
 │   │
 │   ├── bronze/                              # DW-04: Bronze Layer
-│   │   ├── ddl_bronze.sql                   # Bronze DDL: Append-only history schema, bronze_id, batch audit
-│   │   └── load_bronze.py                   # Python loader: Append-only batch ingestion + idempotency
+│   │   ├── ddl_bronze.sql                   # Bronze DDL: Schema, surrogate bronze_id, batch audit (Pre-existence drop check)
+│   │   └── load_bronze.py                   # Python loader: Incremental load (Upsert via T-SQL MERGE on natural keys)
 │   │
 │   ├── silver/                              # DW-05: Silver Layer
-│   │   ├── ddl_silver.sql                   # Silver DDL: Conformed entities + sp_load_silver
+│   │   ├── ddl_silver.sql                   # Silver DDL: Conformed entities & constraints (Pre-existence drop check)
 │   │   ├── cleaning_rules.py                # Modular cleaning functions (typing, constraints, deduplication)
 │   │   └── load_silver.py                   # Python loader: Business rule enrichment & type enforcement
 │   │
 │   ├── gold/                                # DW-06 to DW-09, DW-11: Gold Layer
-│   │   ├── ddl_gold.sql                     # Gold DDL: Star Schema (Dims & Facts), SCD2, Views & Indexes
+│   │   ├── ddl_gold.sql                     # Gold DDL: Star Schema (Dims & Facts), SCD2, Power BI Views (vw_dim_*, vw_fact_*)
 │   │   └── load_gold.py                     # Python loader: Dim Date, SCD2 employee history, Facts, Views
 │   │
 │   ├── gold_ml/                             # DW-10: Gold Machine Learning Layer
-│   │   ├── ddl_gold_ml.sql                  # DDL: Feature store, predictions & model metadata registry
+│   │   ├── ddl_gold_ml.sql                  # DDL: Feature store, predictions & model metadata registry + Power BI Views
 │   │   └── train_and_predict.py             # Training pipeline: Feature aggregation, L2 logistic model, scoring
 │   │
 │   └── ops/                                 # DW-11, DW-12: Operations, Logging & Watermarking
@@ -108,13 +108,13 @@ py warehouse/staging/load_staging.py
 * **Loader File:** `warehouse/staging/load_staging.py`
 * **Result:** Ingests 821,006 raw rows across `stg_recruitment`, `stg_employee_master`, `stg_performance_timeseries`, `stg_lifecycle_retention`, `stg_monthly_pulse_timeseries` where all column datatypes are set to `NVARCHAR(255)`.
 
-#### Stage 2: Bronze Layer (Append-Only History + Batch Auditing)
+#### Stage 2: Bronze Layer (Incremental Upsert + Batch Auditing)
 ```bash
 py warehouse/bronze/load_bronze.py
 ```
 * **DDL File:** `warehouse/bronze/ddl_bronze.sql`
 * **Loader File:** `warehouse/bronze/load_bronze.py`
-* **Result:** Casts attributes to strong types, attaches surrogate `bronze_id`, `bronze_batch_id`, `bronze_ingested_at`, and `bronze_source_file`, tracks batch metadata in `brz_batch_control`, and appends history.
+* **Result:** Casts attributes to strong types, attaches surrogate `bronze_id`, `bronze_batch_id`, `bronze_ingested_at`, and `bronze_source_file`, tracks batch metadata in `brz_batch_control`, and loads data incrementally using **upsert (T-SQL MERGE on natural keys)**.
 
 #### Stage 3: Silver Layer (Modular Cleaning, Deduplication & Business Rules)
 ```bash
@@ -125,7 +125,7 @@ py warehouse/silver/load_silver.py
 * **Loader File:** `warehouse/silver/load_silver.py`
 * **Result:** Applies modular cleaning transformations, deduplicates performance appraisals (871 revisions) and pulse submissions (10,081 re-surveys), classifies `Manager_Category` (`Toxic_Manager`, `Biased_Manager`, `Exemplary_Manager`), audits `LQI_Bias_Deflation`, and derives analytical tiers.
 
-#### Stage 4: Gold Layer (Star Schema, Full Dim Date, SCD Type 2 & Monthly Fact Pulse)
+#### Stage 4: Gold Layer (Star Schema, Full Dim Date, SCD Type 2 & Power BI Views)
 ```bash
 py warehouse/gold/load_gold.py
 ```
@@ -136,7 +136,7 @@ py warehouse/gold/load_gold.py
   * Implements `dim_employee_scd2` tracking temporal changes in department, role, manager, and base salary.
   * Populates Conformed Dimensions: `dim_employee`, `dim_department`, `dim_manager`, `dim_recruitment_channel`.
   * Loads Fact Tables: `fact_recruitment`, `fact_performance`, `fact_lifecycle`, and `fact_pulse` at a true monthly grain with foreign keys.
-  * Compiles 4 executive analytical views and establishes performance B-tree indexes.
+  * Generates 1:1 Power BI Consumption Views (`vw_dim_*`, `vw_fact_*`) for seamless import into Power BI Desktop, and establishes performance B-tree indexes.
 
 #### Stage 5: Gold ML Layer (Feature Store, Attrition Model & Flight Risk Scoring)
 ```bash

@@ -21,7 +21,7 @@ def run_warehouse_test_suite(run_id: Optional[str] = None, ops_logger: Optional[
     print("PHASE 4 / DW-14: AUTOMATED WAREHOUSE TEST SUITE EXECUTION")
     print("=" * 80)
     print(f"Timestamp:       {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
-    print(f"Target Database: hire_to_retire_dw.db\n")
+    print(f"Target Database: hire_to_retire_dw (Microsoft SQL Server)\n")
 
     if ops_logger is None:
         ops_logger = OpsLogger()

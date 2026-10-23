@@ -1,106 +1,156 @@
 """
 Database Engine Helper Module for Hire-to-Retire Data Warehouse.
-Manages SQLite connections, SQL script execution, and transactions in an environment-agnostic manner.
+Manages Microsoft SQL Server connections, transactions, SQL script execution,
+and high-speed bulk ingestion via SQLAlchemy and pyodbc.
 """
 
-import sqlite3
+import sys
 import re
 from pathlib import Path
 from contextlib import contextmanager
+from typing import Optional, List
 import pandas as pd
-import sys
+import pyodbc
+from sqlalchemy import create_engine
+from sqlalchemy.engine import Engine, Connection
 
 # Ensure parent directory is in sys.path
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from config.settings import DB_PATH, WAREHOUSE_DIR
+BASE_DIR = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(BASE_DIR))
+
+from config.settings import (
+    SQL_SERVER_DB,
+    SQL_SERVER_HOST,
+    SQL_SERVER_DRIVER,
+    get_sql_server_connection_string,
+    get_sqlalchemy_connection_url,
+    WAREHOUSE_DIR,
+    DB_PATH,
+)
 
 WAREHOUSE_DIR.mkdir(parents=True, exist_ok=True)
 
-@contextmanager
-def get_connection(db_path=DB_PATH):
-    """Yield a SQLite connection with foreign keys and WAL mode enabled."""
-    conn = sqlite3.connect(str(db_path), timeout=60.0)
-    conn.execute("PRAGMA foreign_keys = ON;")
-    conn.execute("PRAGMA journal_mode = WAL;")
-    conn.execute("PRAGMA synchronous = NORMAL;")
-    conn.execute("PRAGMA busy_timeout = 60000;")
-    try:
-        yield conn
-        conn.commit()
-    except Exception as e:
-        conn.rollback()
-        raise e
-    finally:
-        conn.close()
+# Patch SQLAlchemy Connection to seamlessly support raw DBAPI cursor and string execution
+_orig_connection_execute = Connection.execute
 
-def split_sql_statements(sql_script: str):
-    """Split SQL script into executable statements, stripping multiline comments, single line comments and unsupported constructs."""
-    # Strip multiline comments /* ... */
-    script_without_block_comments = re.sub(r"/\*.*?\*/", "", sql_script, flags=re.DOTALL)
-    
-    # Strip single line comments -- ...
-    clean_lines = []
-    for line in script_without_block_comments.splitlines():
-        trimmed = line.strip()
-        if trimmed.startswith("--"):
-            continue
-        clean_lines.append(line)
-    
-    clean_script = "\n".join(clean_lines)
-    
-    # Split by semicolon
-    raw_statements = clean_script.split(";")
-    executable = []
-    for stmt in raw_statements:
-        s = stmt.strip()
-        if not s:
-            continue
-        # Skip stored procedure creation/drop blocks in SQLite execution
-        if re.match(r"(?i)^CREATE\s+(OR\s+ALTER\s+)?(PROCEDURE|PROC)", s) or re.match(r"(?i)^DROP\s+PROCEDURE", s):
-            continue
-        if re.match(r"(?i)^DELIMITER", s):
-            continue
-        if re.match(r"(?i)^PRINT\b", s):
-            continue
-        executable.append(s)
-    return executable
+def _patched_connection_execute(self, statement, *args, **kwargs):
+    if isinstance(statement, str):
+        return self.exec_driver_sql(statement, *args, **kwargs)
+    return _orig_connection_execute(self, statement, *args, **kwargs)
+
+Connection.execute = _patched_connection_execute
+Connection.cursor = lambda self: self.connection.cursor()
+
+_cached_engine: Optional[Engine] = None
+
+def get_installed_driver() -> str:
+    """Detect available ODBC driver for Microsoft SQL Server."""
+    available = pyodbc.drivers()
+    preferred = [
+        SQL_SERVER_DRIVER,
+        "ODBC Driver 18 for SQL Server",
+        "ODBC Driver 17 for SQL Server",
+        "SQL Server Native Client 11.0",
+        "SQL Server"
+    ]
+    for d in preferred:
+        if d in available:
+            return d
+    return SQL_SERVER_DRIVER
+
+def ensure_database_exists():
+    """Ensure the target Microsoft SQL Server database exists, creating it if needed."""
+    try:
+        master_conn_str = get_sql_server_connection_string(database="master")
+        with pyodbc.connect(master_conn_str, autocommit=True, timeout=5) as conn:
+            with conn.cursor() as cur:
+                cur.execute(f"SELECT database_id FROM sys.databases WHERE name = '{SQL_SERVER_DB}'")
+                if not cur.fetchone():
+                    cur.execute(f"CREATE DATABASE [{SQL_SERVER_DB}];")
+    except Exception as e:
+        # If user permissions don't allow master access, assume database exists or proceed
+        pass
+
+def get_engine() -> Engine:
+    """Get or create singleton SQLAlchemy Engine for Microsoft SQL Server with fast_executemany enabled."""
+    global _cached_engine
+    if _cached_engine is None:
+        ensure_database_exists()
+        url = get_sqlalchemy_connection_url()
+        _cached_engine = create_engine(
+            url,
+            fast_executemany=True,
+            pool_pre_ping=True,
+            pool_size=10,
+            max_overflow=20
+        )
+    return _cached_engine
+
+@contextmanager
+def get_connection(db_path=None):
+    """
+    Yield a transactional connection to Microsoft SQL Server.
+    Provides cursor() access, raw string execution, and compatibility with pandas.to_sql.
+    Commits on successful context exit; rolls back on unhandled exceptions.
+    """
+    engine = get_engine()
+    with engine.begin() as conn:
+        yield conn
+
+def split_sql_statements(sql_script: str) -> List[str]:
+    """
+    Split SQL script into executable T-SQL batches using the 'GO' delimiter.
+    If 'GO' is not present, returns non-empty executable blocks.
+    """
+    # Split by standard T-SQL batch separator 'GO'
+    raw_batches = re.split(r"(?im)^\s*GO\s*$", sql_script)
+    batches = []
+    for b in raw_batches:
+        s = b.strip()
+        if s:
+            batches.append(s)
+    return batches
 
 def execute_sql_file(file_path: Path, conn=None):
     """
-    Execute SQL commands from a file.
-    Filters out unsupported non-SQLite DDL (such as CREATE PROCEDURE)
-    while executing table, view, index creation statements cleanly.
+    Execute T-SQL commands from a file.
+    Executes each GO-separated batch using a database cursor.
     """
     with open(file_path, "r", encoding="utf-8") as f:
         sql_content = f.read()
 
-    statements = split_sql_statements(sql_content)
-    
+    batches = split_sql_statements(sql_content)
+
     if conn is not None:
         cursor = conn.cursor()
-        for stmt in statements:
-            stmt = stmt.strip()
-            if stmt:
-                cursor.execute(stmt)
+        for batch in batches:
+            if batch:
+                cursor.execute(batch)
+                while cursor.nextset():
+                    pass
     else:
         with get_connection() as c:
             cursor = c.cursor()
-            for stmt in statements:
-                stmt = stmt.strip()
-                if stmt:
-                    cursor.execute(stmt)
+            for batch in batches:
+                if batch:
+                    cursor.execute(batch)
+                    while cursor.nextset():
+                        pass
 
-def query_df(query: str, params=None, db_path=DB_PATH) -> pd.DataFrame:
+def query_df(query: str, params=None, *args, **kwargs) -> pd.DataFrame:
     """Execute a query and return results as a Pandas DataFrame."""
-    with sqlite3.connect(str(db_path)) as conn:
+    engine = get_engine()
+    with engine.connect() as conn:
         return pd.read_sql_query(query, conn, params=params)
 
-def execute_non_query(query: str, params=None, db_path=DB_PATH):
+def execute_non_query(query: str, params=None, *args, **kwargs):
     """Execute an INSERT/UPDATE/DELETE/DDL statement."""
-    with get_connection(db_path) as conn:
+    with get_connection() as conn:
         cursor = conn.cursor()
         if params:
             cursor.execute(query, params)
         else:
             cursor.execute(query)
+        while cursor.nextset():
+            pass
         return cursor.rowcount

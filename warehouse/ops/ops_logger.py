@@ -1,11 +1,10 @@
 """
 Operational Logging & Audit Module (DW-11, DW-12).
-Provides thread-safe, transactional tracking of pipeline runs, tasks, data quality checks, and watermarks.
+Provides thread-safe, transactional tracking of pipeline runs, tasks, data quality checks, and watermarks in Microsoft SQL Server.
 """
 
 from pathlib import Path
 import sys
-import sqlite3
 import time
 from datetime import datetime
 from typing import Optional, Any
@@ -25,7 +24,11 @@ class OpsLogger:
 
     def _ensure_tables(self):
         """Execute ops DDL if tables do not exist."""
-        execute_sql_file(OPS_DDL_FILE)
+        with get_connection(self.db_path) as conn:
+            cur = conn.cursor()
+            cur.execute("SELECT 1 FROM sys.tables WHERE name = 'ops_pipeline_run';")
+            if not cur.fetchone():
+                execute_sql_file(OPS_DDL_FILE, conn=conn)
 
     def start_pipeline_run(self, pipeline_name: str, triggered_by: str = "ORCHESTRATOR") -> str:
         """Create a new pipeline execution run record."""
@@ -42,7 +45,6 @@ class OpsLogger:
         """Update pipeline run with completion status, counts, and duration."""
         now_str = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
         with get_connection(self.db_path) as conn:
-            # Calculate task summary stats
             cur = conn.cursor()
             cur.execute("""
                 SELECT 
@@ -53,7 +55,7 @@ class OpsLogger:
                 WHERE run_id = ?;
             """, (run_id,))
             row = cur.fetchone()
-            total, succ, fail = row[0] or 0, row[1] or 0, row[2] or 0
+            total, succ, fail = (row[0] or 0), (row[1] or 0), (row[2] or 0)
 
             cur.execute("""
                 UPDATE ops_pipeline_run
@@ -73,9 +75,11 @@ class OpsLogger:
             cur = conn.cursor()
             cur.execute("""
                 INSERT INTO ops_task_execution (run_id, layer_name, task_name, start_time, status, retry_count)
+                OUTPUT INSERTED.task_id
                 VALUES (?, ?, ?, ?, 'RUNNING', ?);
             """, (run_id, layer_name, task_name, now_str, retry_count))
-            return cur.lastrowid
+            row = cur.fetchone()
+            return int(row[0]) if row and row[0] is not None else 0
 
     def finish_task(self, task_id: int, status: str = "SUCCESS", rows_read: int = 0,
                     rows_written: int = 0, rows_rejected: int = 0, error_message: Optional[str] = None):
@@ -87,7 +91,13 @@ class OpsLogger:
             start_row = cur.fetchone()
             duration = 0.0
             if start_row and start_row[0]:
-                start_dt = datetime.strptime(start_row[0], '%Y-%m-%d %H:%M:%S')
+                st = start_row[0]
+                if isinstance(st, str):
+                    start_dt = datetime.strptime(st[:19], '%Y-%m-%d %H:%M:%S')
+                elif isinstance(st, datetime):
+                    start_dt = st
+                else:
+                    start_dt = datetime.now()
                 duration = round((datetime.now() - start_dt).total_seconds(), 2)
 
             cur.execute("""
@@ -129,17 +139,20 @@ class OpsLogger:
 
     def set_watermark(self, source_table: str, target_layer: str, target_table: str,
                       watermark_column: str, watermark_val: str,
-                      conn: Optional[sqlite3.Connection] = None):
-        """Update or insert high-watermark state."""
+                      conn: Optional[Any] = None):
+        """Update or insert high-watermark state using T-SQL MERGE."""
         now_str = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
         sql = """
-            INSERT INTO ops_watermark (source_table, target_layer, target_table, watermark_column,
-                                       last_watermark_value, last_watermark_timestamp, updated_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?)
-            ON CONFLICT(source_table, target_table, watermark_column) DO UPDATE SET
-                last_watermark_value = excluded.last_watermark_value,
-                last_watermark_timestamp = excluded.last_watermark_timestamp,
-                updated_at = excluded.updated_at;
+            MERGE ops_watermark AS target
+            USING (SELECT ? AS src_tbl, ? AS tgt_layer, ? AS tgt_tbl, ? AS wm_col, ? AS wm_val, ? AS wm_ts, ? AS upd_at) AS src
+            ON (target.source_table = src.src_tbl AND target.target_table = src.tgt_tbl AND target.watermark_column = src.wm_col)
+            WHEN MATCHED THEN
+                UPDATE SET last_watermark_value = src.wm_val,
+                           last_watermark_timestamp = src.wm_ts,
+                           updated_at = src.upd_at
+            WHEN NOT MATCHED THEN
+                INSERT (source_table, target_layer, target_table, watermark_column, last_watermark_value, last_watermark_timestamp, updated_at)
+                VALUES (src.src_tbl, src.tgt_layer, src.tgt_tbl, src.wm_col, src.wm_val, src.wm_ts, src.upd_at);
         """
         params = (source_table, target_layer, target_table, watermark_column, str(watermark_val), now_str, now_str)
         if conn is not None:

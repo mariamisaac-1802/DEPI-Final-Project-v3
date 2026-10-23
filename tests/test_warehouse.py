@@ -115,7 +115,7 @@ class TestMedallionWarehouse(unittest.TestCase):
                 FROM fact_performance
                 GROUP BY employee_key, quarter_label
                 HAVING COUNT(*) > 1
-            );
+            ) AS t;
         """, db_path=DB_PATH)
         self.assertEqual(res['dup_count'][0], 0, "fact_performance has composite key collisions!")
 
@@ -128,7 +128,7 @@ class TestMedallionWarehouse(unittest.TestCase):
                 FROM fact_pulse
                 GROUP BY employee_key, year_month
                 HAVING COUNT(*) > 1
-            );
+            ) AS t;
         """, db_path=DB_PATH)
         self.assertEqual(res['dup_count'][0], 0, "fact_pulse has composite key collisions!")
 

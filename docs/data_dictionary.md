@@ -266,7 +266,30 @@ erDiagram
 
 ---
 
-### 3.8 Machine Learning & Feature Store Schema (`gold_ml`)
+### 3.8 Power BI Consumption Layer (Dimension & Fact Views)
+* **Architecture:** Medallion Data Warehouse - Gold & Gold ML Serving Views
+* **Design Pattern:** 1:1 View Abstraction Layer for Direct Import into Power BI Desktop
+* **Purpose:** Exposes conformed dimension and fact tables directly to Power BI without requiring business users or data visualization engineers to write complex custom SQL or join queries. The views decouple the underlying physical storage schema from business reporting interfaces.
+* **DDL Files:** Defined in `warehouse/gold/ddl_gold.sql` and `warehouse/gold_ml/ddl_gold_ml.sql`.
+
+| View Name | Source Entity | Grain | Primary Key / Natural Key | Description & Power BI Use Case |
+| :--- | :--- | :--- | :--- | :--- |
+| `vw_dim_employee` | `dim_employee` | 1 row per employee | `employee_key` / `employee_id` | Core workforce dimension: demographics, education, role, department, base salary, manager ID, assessment scores. |
+| `vw_dim_date` | `dim_date` | 1 row per calendar day | `date_key` (YYYYMMDD) | Full 2018–2026 enterprise calendar with fiscal quarters, year-month slicing, and weekend flags. |
+| `vw_dim_employee_scd2` | `dim_employee_scd2` | 1 row per career epoch | `scd_key` / `employee_id` | Slowly Changing Dimension Type 2 capturing role promotions, department transfers, manager changes, and salary progression with `valid_from`, `valid_to`, and `is_current`. |
+| `vw_dim_department` | `dim_department` | 1 row per department | `department_key` | Conformed business units and total assigned workforce headcount. |
+| `vw_dim_manager` | `dim_manager` | 1 row per manager | `manager_key` / `manager_id` | Manager efficacy dimension with `manager_effect` coefficient, `is_bad_manager`, `is_biased_manager`, and `manager_category`. |
+| `vw_dim_recruitment_channel` | `dim_recruitment_channel` | 1 row per channel | `channel_key` | Sourcing channel classifications (Direct Agency, Employee Referral, LinkedIn, Careers Site, etc.). |
+| `vw_fact_recruitment` | `fact_recruitment` | 1 row per job requisition | `fact_recruitment_id` / `req_id` | Sourcing costs, vacancy expenses, total acquisition spend, days to fill, and algorithmic bias audit fields (`LQI`, `True_LQI`, `Bias_Flag`). |
+| `vw_fact_performance` | `fact_performance` | 1 row per employee per quarter | `fact_performance_id` / `(employee_key, quarter_label)` | Quarterly KPI achievements, quality of work, skill acquisition, and performance tier rankings. |
+| `vw_fact_pulse` | `fact_pulse` | 1 row per employee per month | `fact_pulse_id` / `(employee_key, year_month)` | True monthly grain pulse survey responses, culture band, sentiment status, and rolling 3-month averages. |
+| `vw_fact_lifecycle` | `fact_lifecycle` | 1 row per employee | `fact_lifecycle_id` / `employee_key` | Full employee lifecycle facts: employment status, active flag, tenure months, comp-vs-market ratio, exit reasons, and attrition risk score. |
+| `vw_ml_feature_employee_attrition` | `ml_feature_employee_attrition` | 1 row per employee | `employee_key` / `employee_id` | 25 engineered behavioral and performance features utilized by the predictive attrition classifier. |
+| `vw_ml_predictions_attrition` | `ml_predictions_attrition` | 1 row per employee | `prediction_id` / `employee_key` | Calibrated flight risk probabilities, predicted risk tiers (`Critical`, `High`, `Medium`, `Low`), model metadata, and inference timestamps. |
+
+---
+
+### 3.9 Machine Learning & Feature Store Schema (`gold_ml`)
 * **Description:** Feature engineering store, predictive scoring results, and model registry for workforce attrition forecasting and flight risk interventions.
 
 #### 3.8.1 `ml_feature_employee_attrition`
@@ -297,22 +320,22 @@ erDiagram
 
 ---
 
-### 3.9 Operational Metadata, Auditing & Watermarking Schema (`ops_*`)
+### 3.10 Operational Metadata, Auditing & Watermarking Schema (`ops_*`)
 * **Description:** Pipeline observability, task-level execution metrics, automated data quality tracking, and incremental watermark offsets.
 
-#### 3.9.1 `ops_pipeline_run`
+#### 3.10.1 `ops_pipeline_run`
 * **Granularity:** One record per master orchestrator execution.
 * **Attributes:** `run_id` (PK, UUID), `pipeline_name`, `status` (`RUNNING`, `SUCCESS`, `FAILED`), `start_time`, `end_time`, `duration_seconds`, `error_message`.
 
-#### 3.9.2 `ops_task_execution`
+#### 3.10.2 `ops_task_execution`
 * **Granularity:** One record per task/layer execution within a pipeline run.
 * **Attributes:** `task_id` (PK), `run_id` (FK), `layer_name` (`Staging`, `Bronze`, `Silver`, `Gold`, `Gold_ML`, `Tests`), `task_name`, `status`, `rows_read`, `rows_written`, `start_time`, `end_time`, `duration_seconds`, `error_message`.
 
-#### 3.9.3 `ops_dq_results`
+#### 3.10.3 `ops_dq_results`
 * **Granularity:** One record per automated data quality validation check.
 * **Attributes:** `check_id` (PK), `run_id` (FK), `check_name`, `check_category` (`Row Counts`, `Key Uniqueness`, `Orphan Checks`, `Null Checks`, `Reconciliation`, `SCD2 Integrity`, `ML Features`), `table_name`, `status` (`PASSED`, `FAILED`), `expected_value`, `actual_value`, `details`, `checked_at`.
 
-#### 3.9.4 `ops_watermark`
+#### 3.10.4 `ops_watermark`
 * **Granularity:** One record per tracked incremental table/entity.
 * **Attributes:** `entity_name` (PK), `watermark_column`, `last_watermark_value`, `updated_at`.
 
@@ -334,7 +357,7 @@ flowchart TD
         s5["stg_monthly_pulse_timeseries"]
     end
 
-    subgraph Bronze["Bronze Layer (Append-Only History + Batch Auditing)"]
+    subgraph Bronze["Bronze Layer (Incremental Upsert + Batch Auditing)"]
         b1["brz_recruitment\n(bronze_id, batch_id, source_file)"]
         b2["brz_employee_master\n(bronze_id, batch_id, source_file)"]
         b3["brz_performance_timeseries\n(bronze_id, batch_id, source_file)"]
@@ -364,10 +387,16 @@ flowchart TD
         f_life["fact_lifecycle"]
     end
 
+    subgraph PowerBI["Power BI Consumption Views (1:1 Abstraction)"]
+        pbi_dim["vw_dim_employee\nvw_dim_date\nvw_dim_employee_scd2\nvw_dim_department\nvw_dim_manager\nvw_dim_recruitment_channel"]
+        pbi_fact["vw_fact_recruitment\nvw_fact_performance\nvw_fact_pulse\nvw_fact_lifecycle"]
+    end
+
     subgraph GoldML["Gold ML Layer (Feature Store & Predictions)"]
         ml_feat["ml_feature_employee_attrition\n(Aggregated Behavioral Store)"]
         ml_pred["ml_predictions_attrition\n(Calibrated Risk Scoring)"]
         ml_meta["ml_model_metadata\n(Model Version Registry)"]
+        ml_views["vw_ml_predictions_attrition\nvw_ml_feature_employee_attrition"]
     end
 
     subgraph Ops["Ops & Governance Layer"]
@@ -392,9 +421,11 @@ flowchart TD
     v5 --> f_pulse
 
     g_emp & g_dept & g_mgr & g_date --> f_rec & f_perf & f_pulse & f_life
+    Gold --> PowerBI
 
     f_perf & f_pulse & f_life & g_emp --> ml_feat
     ml_feat --> ml_pred & ml_meta
+    ml_pred & ml_feat --> ml_views
 
     Staging -.-> op_task
     Bronze -.-> op_task & op_wm

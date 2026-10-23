@@ -44,18 +44,29 @@ def load_gold(run_id: Optional[str] = None, ops_logger: Optional[OpsLogger] = No
 
     task_id = ops_logger.start_task(run_id, "GOLD", "Populate_All_Gold_Dimensions_And_Facts")
     
-    # Step 1: Ensure Gold DDL schema & views are created
-    print(f"Applying Gold DDL from: {DDL_FILE.name}")
-    execute_sql_file(DDL_FILE)
-    
     total_written = 0
 
     try:
         with get_connection() as conn:
             cursor = conn.cursor()
+
+            # Step 1: Ensure Gold DDL schema & views are created if not already present
+            cursor.execute("SELECT 1 FROM sys.tables WHERE name = 'dim_employee';")
+            if not cursor.fetchone():
+                print(f"Applying initial Gold DDL from: {DDL_FILE.name}")
+                execute_sql_file(DDL_FILE, conn=conn)
+            else:
+                # Ensure Power BI consumption views are created/updated
+                cursor.execute("SELECT 1 FROM sys.views WHERE name = 'vw_dim_employee';")
+                if not cursor.fetchone():
+                    execute_sql_file(DDL_FILE, conn=conn)
             
             # Clear existing Gold & downstream ML tables in reverse dependency order
-            cursor.execute("DROP TABLE IF EXISTS fact_monthly_pulse;")
+            try:
+                cursor.execute("DROP VIEW IF EXISTS fact_monthly_pulse;")
+                cursor.execute("DROP TABLE IF EXISTS fact_monthly_pulse;")
+            except Exception:
+                pass
             for tbl in ['ml_predictions_attrition', 'ml_feature_employee_attrition',
                         'fact_lifecycle', 'fact_pulse', 'fact_performance', 'fact_recruitment',
                         'dim_employee_scd2', 'dim_date', 'dim_recruitment_channel',
@@ -132,9 +143,10 @@ def load_gold(run_id: Optional[str] = None, ops_logger: Optional[OpsLogger] = No
             total_written += len(df_dim_date)
             print(f" -> Loaded {len(df_dim_date):,d} calendar dates into dim_date in {time.time() - t0:.2f}s")
             
-            # Build date lookup mapping: full_date string -> date_key
+            # Build date lookup mapping: full_date string and date object -> date_key
             date_lookup = pd.read_sql_query("SELECT full_date, date_key FROM dim_date;", conn)
             date_to_key = dict(zip(date_lookup['full_date'], date_lookup['date_key']))
+            date_to_key.update(dict(zip(date_lookup['full_date'].astype(str), date_lookup['date_key'])))
 
             # -----------------------------------------------------------------
             # 3. Populate SCD Type 2 Dimension: dim_employee_scd2 (DW-08)
@@ -344,9 +356,12 @@ def load_gold(run_id: Optional[str] = None, ops_logger: Optional[OpsLogger] = No
             df_f_pulse = pd.DataFrame()
             df_f_pulse['employee_key'] = df_slv_pulse['Employee_ID'].map(emp_id_to_key)
             
-            # Map pulse date to date_key
+            # Map pulse date to date_key (handles both date objects and strings)
+            pulse_dates_str = df_slv_pulse['Pulse_Date'].astype(str)
             df_f_pulse['date_key'] = df_slv_pulse['Pulse_Date'].map(date_to_key).fillna(
-                df_slv_pulse['Pulse_Date'].str.replace('-', '').astype(int)
+                pulse_dates_str.map(date_to_key)
+            ).fillna(
+                pulse_dates_str.str.replace('-', '', regex=False).astype(int)
             ).astype(int)
             
             df_f_pulse['year_month'] = df_slv_pulse['Year_Month']
