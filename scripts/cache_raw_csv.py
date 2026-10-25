@@ -7,7 +7,7 @@ import pandas as pd
 import time
 
 BASE_DIR = Path(__file__).resolve().parent.parent
-EXCEL_PATH = BASE_DIR / "hire_to_retire_analytics.xlsx"
+EXCEL_PATH = BASE_DIR / "no_exit_strategy_analytics.xlsx"
 RAW_DIR = BASE_DIR / "data" / "raw"
 RAW_DIR.mkdir(parents=True, exist_ok=True)
 

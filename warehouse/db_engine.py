@@ -1,5 +1,5 @@
 """
-Database Engine Helper Module for Hire-to-Retire Data Warehouse.
+Database Engine Helper Module for No-Exit Strategy Data Warehouse.
 Manages Microsoft SQL Server connections, transactions, SQL script execution,
 and high-speed bulk ingestion via SQLAlchemy and pyodbc.
 """

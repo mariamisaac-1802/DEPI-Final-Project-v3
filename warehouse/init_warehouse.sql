@@ -1,6 +1,6 @@
 -- =============================================================================
 -- DATABASE & SCHEMA INITIALIZATION SCRIPT
--- Target Database: hire_to_retire_dw (Microsoft SQL Server)
+-- Target Database: no_exit_strategy_dw (Microsoft SQL Server)
 -- =============================================================================
 -- CAUTION: RUN ONCE DURING INITIAL ENVIRONMENT SETUP ONLY!
 -- Executing this script tests whether the database and schemas pre-exist.
@@ -13,21 +13,21 @@ USE master;
 GO
 
 -- 1. Test whether database pre-exists, drop and recreate
-IF DB_ID('hire_to_retire_dw') IS NOT NULL
+IF DB_ID('no_exit_strategy_dw') IS NOT NULL
 BEGIN
-    PRINT 'Database [hire_to_retire_dw] pre-exists. Terminating active connections and dropping...';
-    ALTER DATABASE hire_to_retire_dw SET SINGLE_USER WITH ROLLBACK IMMEDIATE;
-    DROP DATABASE hire_to_retire_dw;
-    PRINT 'Database [hire_to_retire_dw] dropped successfully.';
+    PRINT 'Database [no_exit_strategy_dw] pre-exists. Terminating active connections and dropping...';
+    ALTER DATABASE no_exit_strategy_dw SET SINGLE_USER WITH ROLLBACK IMMEDIATE;
+    DROP DATABASE no_exit_strategy_dw;
+    PRINT 'Database [no_exit_strategy_dw] dropped successfully.';
 END
 GO
 
-PRINT 'Creating database [hire_to_retire_dw]...';
-CREATE DATABASE hire_to_retire_dw;
+PRINT 'Creating database [no_exit_strategy_dw]...';
+CREATE DATABASE no_exit_strategy_dw;
 GO
 
-PRINT 'Switching context to [hire_to_retire_dw]...';
-USE hire_to_retire_dw;
+PRINT 'Switching context to [no_exit_strategy_dw]...';
+USE no_exit_strategy_dw;
 GO
 
 -- 2. Create Medallion Architecture layer schemas

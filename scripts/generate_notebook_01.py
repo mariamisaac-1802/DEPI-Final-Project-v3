@@ -18,10 +18,10 @@ cells = []
 
 # Cell 0: Title & Overview
 cells.append(nbf.v4.new_markdown_cell("""# Phase 2: Data Cleaning & Quality Engineering
-## Enterprise Hire-to-Retire (H2R) Analytics Platform
+## Enterprise No-Exit Strategy Analytics Platform
 
 ### Executive Purpose
-This notebook conducts rigorous, production-grade data cleaning, quality profiling, anomaly identification, structural null resolution, and incremental deduplication across 820,000+ records in the Hire-to-Retire enterprise dataset.
+This notebook conducts rigorous, production-grade data cleaning, quality profiling, anomaly identification, structural null resolution, and incremental deduplication across 820,000+ records in the No-Exit Strategy enterprise dataset.
 
 ### Core Deliverables:
 1. **Pre-Cleaning Profiling:** Missingness, duplicate keys, value distributions, and referential integrity.

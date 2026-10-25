@@ -18,7 +18,7 @@ cells = []
 
 # Title & Overview
 cells.append(nbf.v4.new_markdown_cell("""# Phase 5: Exploratory Data Analysis (EDA) & Strategic HR Insights
-## Enterprise Hire-to-Retire (H2R) Analytics Platform
+## Enterprise No-Exit Strategy Analytics Platform
 
 ### Executive Overview
 This notebook presents comprehensive exploratory data analysis, statistical auditing, and strategic workforce intelligence derived from the Gold Star Schema and analytical views of the Enterprise Data Warehouse.
@@ -401,7 +401,7 @@ plt.show()
 # Cell 16: Executive Recommendations Markdown
 cells.append(nbf.v4.new_markdown_cell("""## Pillar 7: Strategic HR Recommendations & Executive Action Plan
 
-Based on rigorous data engineering and analytics across the 820,000+ records in the Hire-to-Retire platform, we present five core recommendations for executive leadership:
+Based on rigorous data engineering and analytics across the 820,000+ records in the No-Exit Strategy platform, we present five core recommendations for executive leadership:
 
 1. **Remediate Algorithmic Assessment Bias:**
    - 434 candidates suffered score deflation (`LQI < True_LQI`), primarily penalizing qualified diverse applicants.

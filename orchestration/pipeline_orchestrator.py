@@ -50,10 +50,10 @@ def execute_with_retries(task_name: str, func: Callable, max_retries: int = DEFA
             print(f"\n[WARN] Task '{task_name}' encountered error: {e}. Retrying attempt {attempt}/{max_retries} in {wait_time:.1f}s...") # Log the retry attempt
             time.sleep(wait_time) # Wait before retrying.
 
-def run_end_to_end_pipeline(pipeline_name: str = "H2R_MEDALLION_PIPELINE", max_retries: int = DEFAULT_MAX_RETRIES):
+def run_end_to_end_pipeline(pipeline_name: str = "NO_EXIT_STRATEGY_MEDALLION_PIPELINE", max_retries: int = DEFAULT_MAX_RETRIES):
     """Run the entire end-to-end data warehouse pipeline with robust error handling and logging."""
     print("*" * 80)
-    print("ENTERPRISE HIRE-TO-RETIRE DATA WAREHOUSE - MASTER ORCHESTRATOR")
+    print("ENTERPRISE NO-EXIT STRATEGY DATA WAREHOUSE - MASTER ORCHESTRATOR")
     print(f"Pipeline Name:     {pipeline_name}")
     print(f"Execution Start:   {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
     print(f"Max Retries/Task:  {max_retries}")

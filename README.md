@@ -1,4 +1,4 @@
-# Enterprise Hire-to-Retire (H2R) Data Warehouse & People Analytics Platform
+# Enterprise No-Exit Strategy Data Warehouse & People Analytics Platform
 
 [![Python](https://img.shields.io/badge/Python-3.10%2B-blue.svg)](https://www.python.org/)
 [![Database](https://img.shields.io/badge/Database-Microsoft%20SQL%20Server-CC292B.svg)](https://www.microsoft.com/sql-server)
@@ -62,9 +62,9 @@ Graduation Project_DEPI/
 │   │   ├── cleaning_rules.py                # Modular cleaning functions (typing, constraints, deduplication)
 │   │   └── load_silver.py                   # Python loader: Business rule enrichment & type enforcement
 │   │
-│   ├── gold/                                # DW-06 to DW-09, DW-11: Gold Layer
-│   │   ├── ddl_gold.sql                     # Gold DDL: Star Schema (Dims & Facts), SCD2, Power BI Views (vw_dim_*, vw_fact_*)
-│   │   └── load_gold.py                     # Python loader: Dim Date, SCD2 employee history, Facts, Views
+│   ├── gold/                                # DW-06 to DW-09, DW-11: Gold Layer (View Tables)
+│   │   ├── ddl_gold.sql                     # Gold DDL: Virtualized Star Schema Views (dim_*, fact_*, vw_*) without physical tables
+│   │   └── load_gold.py                     # Python loader: Applies Gold views, validates dimensional grain & logs execution
 │   │
 │   ├── gold_ml/                             # DW-10: Gold Machine Learning Layer
 │   │   ├── ddl_gold_ml.sql                  # DDL: Feature store, predictions & model metadata registry + Power BI Views
@@ -83,7 +83,7 @@ Graduation Project_DEPI/
 │   ├── generate_notebook_01.py              # Notebook 01 generator and headless execution script
 │   └── generate_notebook_02.py              # Notebook 02 generator and headless execution script
 │
-├── hire_to_retire_analytics.xlsx            # Primary raw source dataset (38MB, 5 sheets, 820K+ rows)
+├── no_exit_strategy_analytics.xlsx          # Primary raw source dataset (38MB, 5 sheets, 820K+ rows)
 ├── requirements.txt                         # Python dependencies
 └── README.md                                # Platform documentation
 ```
@@ -125,18 +125,19 @@ py warehouse/silver/load_silver.py
 * **Loader File:** `warehouse/silver/load_silver.py`
 * **Result:** Applies modular cleaning transformations, deduplicates performance appraisals (871 revisions) and pulse submissions (10,081 re-surveys), classifies `Manager_Category` (`Toxic_Manager`, `Biased_Manager`, `Exemplary_Manager`), audits `LQI_Bias_Deflation`, and derives analytical tiers.
 
-#### Stage 4: Gold Layer (Star Schema, Full Dim Date, SCD Type 2 & Power BI Views)
+#### Stage 4: Gold Layer (Virtualized Star Schema View Tables & Power BI Views)
 ```bash
 py warehouse/gold/load_gold.py
 ```
 * **DDL File:** `warehouse/gold/ddl_gold.sql`
 * **Loader File:** `warehouse/gold/load_gold.py`
 * **Result:**
-  * Builds full `dim_date` calendar dimension (2018–2026).
-  * Implements `dim_employee_scd2` tracking temporal changes in department, role, manager, and base salary.
-  * Populates Conformed Dimensions: `dim_employee`, `dim_department`, `dim_manager`, `dim_recruitment_channel`.
-  * Loads Fact Tables: `fact_recruitment`, `fact_performance`, `fact_lifecycle`, and `fact_pulse` at a true monthly grain with foreign keys.
-  * Generates 1:1 Power BI Consumption Views (`vw_dim_*`, `vw_fact_*`) for seamless import into Power BI Desktop, and establishes performance B-tree indexes.
+  * Implements the Gold Layer **entirely as SQL view tables** directly querying Silver conformed entities—without requiring physical base tables.
+  * Builds full `dim_date` calendar dimension view (2018–2026).
+  * Implements `dim_employee_scd2` view tracking temporal changes in department, role, manager, and base salary.
+  * Exposes Conformed Dimension views: `dim_employee`, `dim_department`, `dim_manager`, `dim_recruitment_channel`.
+  * Exposes Fact views: `fact_recruitment`, `fact_performance`, `fact_lifecycle`, and `fact_pulse` at a true monthly grain.
+  * Generates 1:1 Power BI Consumption Views (`vw_dim_*`, `vw_fact_*`) for seamless import into Power BI Desktop.
 
 #### Stage 5: Gold ML Layer (Feature Store, Attrition Model & Flight Risk Scoring)
 ```bash

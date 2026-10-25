@@ -57,8 +57,7 @@ CREATE TABLE ml_feature_employee_attrition (
     culture_score           DECIMAL(5,2) NOT NULL,
     potential_score         DECIMAL(5,2) NOT NULL,
     lqi                     DECIMAL(5,2) NOT NULL,
-    target_attrition        INTEGER NOT NULL,
-    FOREIGN KEY (employee_key) REFERENCES dim_employee(employee_key)
+    target_attrition        INTEGER NOT NULL
 );
 GO
 
@@ -80,8 +79,7 @@ CREATE TABLE ml_predictions_attrition (
     prediction_accuracy_flag        BIT NOT NULL,
     model_name                      VARCHAR(100) NOT NULL,
     model_version                   VARCHAR(32) NOT NULL,
-    predicted_at                    DATETIME2 NOT NULL,
-    FOREIGN KEY (employee_key) REFERENCES dim_employee(employee_key)
+    predicted_at                    DATETIME2 NOT NULL
 );
 GO
 

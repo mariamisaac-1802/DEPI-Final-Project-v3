@@ -2,7 +2,7 @@
 
 ## 1. Overview & Quality Framework
 
-This Data Quality Scorecard tracks the health and integrity of the Hire-to-Retire dataset across the **Six Core Dimensions of Data Quality** defined by the Data Management Association (DAMA International):
+This Data Quality Scorecard tracks the health and integrity of the No-Exit Strategy dataset across the **Six Core Dimensions of Data Quality** defined by the Data Management Association (DAMA International):
 
 1. **Completeness:** Proportion of required data attributes present and non-null.
 2. **Uniqueness:** Absence of duplicate records or primary/composite business key collisions.

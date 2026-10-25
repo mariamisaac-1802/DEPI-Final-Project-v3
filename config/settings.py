@@ -1,5 +1,5 @@
 """
-Central configuration module for the Hire-to-Retire Data Warehouse Project.
+Central configuration module for the No-Exit Strategy Data Warehouse Project.
 Provides environment-agnostic paths, database connections, and pipeline settings.
 """
 
@@ -17,7 +17,7 @@ CLEANED_DATA_DIR = DATA_DIR / "cleaned"
 WAREHOUSE_DIR = DATA_DIR / "warehouse"
 
 # Raw Excel Source File
-EXCEL_SOURCE_PATH = BASE_DIR / "hire_to_retire_analytics.xlsx"
+EXCEL_SOURCE_PATH = BASE_DIR / "no_exit_strategy_analytics.xlsx"
 
 # Raw Source Data Files (CSV cache with Excel fallback)
 # Creates a dictionary (a set of labeled values). Each key is a table name, and each value is the CSV file path.
@@ -31,12 +31,12 @@ RAW_DATA_PATHS = {
 
 # Database Configuration (Microsoft SQL Server)
 # Legacy/Local DB path retained for reference
-DB_PATH = WAREHOUSE_DIR / "hire_to_retire_dw.db"
+DB_PATH = WAREHOUSE_DIR / "no_exit_strategy_dw.db"
 
 # Microsoft SQL Server Settings (Configurable via environment variables)
 SQL_SERVER_DRIVER = os.getenv("SQL_SERVER_DRIVER", "ODBC Driver 18 for SQL Server") # Reads the SQL Server driver from environment variables. If not set, it uses the default driver.
 SQL_SERVER_HOST = os.getenv("SQL_SERVER_HOST", r".\SQLEXPRESS") # Reads the SQL Server host/server name. Default is the local SQL Server instance: .\SQLEXPRESS
-SQL_SERVER_DB = os.getenv("SQL_SERVER_DB", "hire_to_retire_dw") # Reads the database name. If not set, it uses hire_to_retire_dw.
+SQL_SERVER_DB = os.getenv("SQL_SERVER_DB", "no_exit_strategy_dw") # Reads the database name. If not set, it uses no_exit_strategy_dw.
 SQL_SERVER_TRUSTED = os.getenv("SQL_SERVER_TRUSTED", "yes") # Tells Python whether to use trusted Windows authentication. Default is yes.
 SQL_SERVER_USER = os.getenv("SQL_SERVER_USER", "") # Reads the SQL Server username. If not provided, it stays empty.
 SQL_SERVER_PASSWORD = os.getenv("SQL_SERVER_PASSWORD", "") # Reads the SQL Server password. If not provided, it stays empty.

@@ -1,6 +1,6 @@
-# Project Charter: Enterprise Hire-to-Retire Data Warehouse & People Analytics Platform
+# Project Charter: Enterprise No-Exit Strategy Data Warehouse & People Analytics Platform
 
-| Project Name | Enterprise Hire-to-Retire (H2R) Analytics Platform |
+| Project Name | Enterprise No-Exit Strategy Analytics Platform |
 | :--- | :--- |
 | **Project Sponsor** | Chief Human Resources Officer (CHRO) & VP of People Operations |
 | **Technical Lead** | Lead Data Engineer & Analytics Architect |

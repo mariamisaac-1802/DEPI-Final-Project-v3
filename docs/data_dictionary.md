@@ -2,7 +2,7 @@
 
 ## 1. Data Governance Framework
 
-This Enterprise Data Dictionary governs the **Hire-to-Retire (H2R) Analytics Platform**. It defines business metadata, technical specifications, data lineage, and data security classifications to ensure compliance with enterprise data governance policies, Equal Employment Opportunity Commission (EEOC) requirements, and data privacy principles.
+This Enterprise Data Dictionary governs the **No-Exit Strategy Analytics Platform**. It defines business metadata, technical specifications, data lineage, and data security classifications to ensure compliance with enterprise data governance policies, Equal Employment Opportunity Commission (EEOC) requirements, and data privacy principles.
 
 ### 1.1 Data Classification Tiers
 * **Confidential - PII (Personally Identifiable Information):** Demographic identifiers, Candidate IDs, Employee IDs, and compensation data. Access restricted to authorized People Analytics and HR leadership roles.
@@ -346,7 +346,7 @@ erDiagram
 ```mermaid
 flowchart TD
     subgraph Sources["Raw Source Layer"]
-        src["hire_to_retire_analytics.xlsx\n(5 Worksheets / 820,906 Rows)"]
+        src["no_exit_strategy_analytics.xlsx\n(5 Worksheets / 820,906 Rows)"]
     end
 
     subgraph Staging["Staging Layer (Truncate + Insert, NVARCHAR 255)"]
@@ -373,7 +373,7 @@ flowchart TD
         v5["slv_monthly_pulse\n(Deduplicated Surveys)"]
     end
 
-    subgraph Gold["Gold Layer (Physical Star Schema & Dimensions)"]
+    subgraph Gold["Gold Layer (Virtualized Star Schema View Tables)"]
         g_emp["dim_employee"]
         g_scd["dim_employee_scd2\n(SCD Type 2 History)"]
         g_dept["dim_department"]

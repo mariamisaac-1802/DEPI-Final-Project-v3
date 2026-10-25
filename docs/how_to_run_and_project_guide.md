@@ -1,6 +1,6 @@
 # Comprehensive Project Guide: How to Run on Your Laptop & Plain-English Explanation
 
-Welcome to the **Hire-to-Retire (H2R) People Analytics & Data Warehouse Platform** guide! 
+Welcome to the **No-Exit Strategy People Analytics & Data Warehouse Platform** guide! 
 
 This document is divided into two sections:
 1. **[Part 1: How to Set Up & Run on Your Laptop](#part-1-step-by-step-setup--execution-guide-on-your-laptop)** – A step-by-step, beginner-friendly technical guide to getting everything running on your computer.
@@ -23,7 +23,7 @@ Before you start, make sure you have the following installed on your laptop:
 2. **Microsoft SQL Server & ODBC Driver**:
    - Install **Microsoft SQL Server 2019/2022** or **SQL Server Express** (default instance: `.\SQLEXPRESS` or `localhost`).
    - Install **ODBC Driver 18 for SQL Server** (or Driver 17).
-   - *Database Initialization:* Run [`warehouse/init_warehouse.sql`](file:///warehouse/init_warehouse.sql) in SQL Server Management Studio (SSMS), Azure Data Studio, or sqlcmd to automatically create the database `hire_to_retire_dw` and its layered schemas (`staging`, `bronze`, `silver`, `gold`, `gold_ml`, `ops`).
+   - *Database Initialization:* Run [`warehouse/init_warehouse.sql`](file:///warehouse/init_warehouse.sql) in SQL Server Management Studio (SSMS), Azure Data Studio, or sqlcmd to automatically create the database `no_exit_strategy_dw` and its layered schemas (`staging`, `bronze`, `silver`, `gold`, `gold_ml`, `ops`).
    > ⚠️ **CAUTION ON DDL FILES:** Every layer DDL script tests whether tables pre-exist and will DROP and RECREATE them. DDL scripts are intended to be run **ONCE** during initial setup so you never inadvertently lose data. The operational Python loaders automatically check `sys.tables` and preserve existing tables.
 3. **Git**:
    - Check if installed: `git --version`
@@ -125,12 +125,12 @@ If you want to run or inspect individual layers one by one, use these commands:
 
 ### 1.7 Step 6: How to Explore the Database Visually
 The entire warehouse is hosted in an enterprise **Microsoft SQL Server** database:
-`hire_to_retire_dw` (Default Server: `.\SQLEXPRESS` or `localhost`).
+`no_exit_strategy_dw` (Default Server: `.\SQLEXPRESS` or `localhost`).
 
 To browse tables, inspect dimensional models, and run custom T-SQL queries visually:
 1. Open **[SQL Server Management Studio (SSMS)](https://learn.microsoft.com/en-us/sql/ssms/download-sql-server-management-studio-ssms)**, **Azure Data Studio**, or the **SQL Server (mssql)** extension in VS Code.
 2. Connect to server `.\SQLEXPRESS` (or `localhost`) with **Windows Authentication** (or SQL Server Authentication if configured).
-3. Expand **Databases** $\to$ **`hire_to_retire_dw`** $\to$ **Tables** to see all tables across Staging (`stg_*`), Bronze (`brz_*`), Silver (`slv_*`), Gold (`dim_*`, `fact_*`), ML (`ml_*`), and Operations (`ops_*`).
+3. Expand **Databases** $\to$ **`no_exit_strategy_dw`** $\to$ **Views / Tables** to see all tables and views across Staging (`stg_*`), Bronze (`brz_*`), Silver (`slv_*`), Gold View Tables (`dim_*`, `fact_*`), ML (`ml_*`), and Operations (`ops_*`).
 4. Click **New Query** to run analytical queries!
 
 #### Cool Sample Queries You Can Run:
@@ -175,7 +175,7 @@ A browser window will open automatically. Click into the `notebooks/` folder and
 
 ### 2.1 The Business Story: What Problem Are We Solving?
 Imagine a large corporation with **25,000 employees** and thousands of job applicants. 
-Managing employees from the day they apply until the day they retire or quit is called the **"Hire-to-Retire" (H2R)** lifecycle.
+Managing employees from the day they apply through their entire lifecycle without unnecessary turnover is called the **"No-Exit Strategy"**.
 
 In real life, Human Resources (HR) data is messy and scattered:
 - Job application scores are on one system.
@@ -268,7 +268,7 @@ Instead of an annual average satisfaction score, `fact_pulse` records the sentim
 ### 2.5 Quick Reference of Tables in the Database
 
 ```text
-Database: hire_to_retire_dw (Microsoft SQL Server)
+Database: no_exit_strategy_dw (Microsoft SQL Server)
 │
 ├── Staging Layer (Raw, NVARCHAR 255)
 │   ├── stg_recruitment
@@ -292,22 +292,30 @@ Database: hire_to_retire_dw (Microsoft SQL Server)
 │   ├── slv_lifecycle
 │   └── slv_monthly_pulse
 │
-├── Gold Layer (Star Schema, SCD2 & Power BI Consumption Views)
-│   ├── Physical Tables:
-│   │   ├── dim_employee
-│   │   ├── dim_employee_scd2         <-- (SCD Type 2 Timeline)
-│   │   ├── dim_date                  <-- (Full 2018-2026 Calendar)
-│   │   ├── dim_department
-│   │   ├── dim_manager
-│   │   ├── dim_recruitment_channel
-│   │   ├── fact_recruitment
-│   │   ├── fact_performance
-│   │   ├── fact_pulse                <-- (True Monthly Grain Sentiment)
-│   │   └── fact_lifecycle
-│   └── 1:1 Power BI Consumption Views:
+├── Gold Layer (Virtualized Star Schema View Tables - Zero Physical Table Overhead)
+│   ├── Dimensional View Tables:
+│   │   ├── dim_employee              <-- (Current State Conformed Dimension View)
+│   │   ├── dim_employee_scd2         <-- (SCD Type 2 Timeline History View)
+│   │   ├── dim_date                  <-- (Full 2018-2026 Calendar Dimension View)
+│   │   ├── dim_department            <-- (Department Aggregate Headcount View)
+│   │   ├── dim_manager               <-- (Manager Profile & Rating Dimension View)
+│   │   └── dim_recruitment_channel   <-- (Sourcing Channel Dimension View)
+│   ├── Fact View Tables:
+│   │   ├── fact_recruitment          <-- (Recruitment Metrics & Acquisition Cost View)
+│   │   ├── fact_performance          <-- (Quarterly Performance & KPI Index View)
+│   │   ├── fact_pulse                <-- (True Monthly Grain Sentiment View)
+│   │   └── fact_lifecycle            <-- (Tenure, Career Growth & Attrition Risk View)
+│   └── Power BI Consumption Views (1:1 Abstraction):
 │       ├── vw_dim_employee
 │       ├── vw_dim_date
 │       ├── vw_dim_employee_scd2
+│       ├── vw_dim_department
+│       ├── vw_dim_manager
+│       ├── vw_dim_recruitment_channel
+│       ├── vw_fact_recruitment
+│       ├── vw_fact_performance
+│       ├── vw_fact_pulse
+│       └── vw_fact_lifecycle
 │       ├── vw_dim_department
 │       ├── vw_dim_manager
 │       ├── vw_dim_recruitment_channel

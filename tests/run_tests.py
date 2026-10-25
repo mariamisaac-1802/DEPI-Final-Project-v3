@@ -13,6 +13,7 @@ from typing import Optional
 BASE_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(BASE_DIR))
 
+from config.settings import SQL_SERVER_DB
 from tests.test_warehouse import TestMedallionWarehouse
 from warehouse.ops.ops_logger import OpsLogger
 
@@ -21,7 +22,7 @@ def run_warehouse_test_suite(run_id: Optional[str] = None, ops_logger: Optional[
     print("PHASE 4 / DW-14: AUTOMATED WAREHOUSE TEST SUITE EXECUTION")
     print("=" * 80)
     print(f"Timestamp:       {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
-    print(f"Target Database: hire_to_retire_dw (Microsoft SQL Server)\n")
+    print(f"Target Database: {SQL_SERVER_DB} (Microsoft SQL Server)\n")
 
     if ops_logger is None:
         ops_logger = OpsLogger()
