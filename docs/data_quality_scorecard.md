@@ -83,6 +83,12 @@ xychart-beta
 
 ---
 
+4. **External Market Rate Relativity (Overcoming Internal Blind Spots):**
+   * *Root Cause:* Internal Comp_vs_Market ratio was an ungrounded static number; did not account for 2018-2024 cumulative inflation (+27.3%) or national quits waves.
+   * *Action Taken:* Ingested official BLS JOLTS monthly quits and OEWS wage percentiles across 18 federal SOC codes, enabling mathematical calculation of real purchasing power and true market median variances.
+
+---
+
 ## 5. Certification Sign-off
 
 The data quality improvements recorded above meet all stringent data governance standards required for deployment into the Medallion Data Warehouse.

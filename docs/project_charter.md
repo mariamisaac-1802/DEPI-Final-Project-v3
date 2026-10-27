@@ -45,7 +45,7 @@ Human Resources leadership currently faces severe operational and strategic blin
 | :--- | :--- | :--- | :--- |
 | **Warehouse Ingestion Idempotency** | Manual / None | 100% | Re-running load scripts yields zero duplicate records |
 | **Data Quality Score** | ~87.4% | > 99.8% | Pre- vs. Post-cleaning completeness, validity, uniqueness audit |
-| **Automated Warehouse Test Pass Rate** | 0% | 100% | Unit/Integration test suite (Row count, uniqueness, orphans, nulls, reconciliation) |
+| **Automated Warehouse Test Pass Rate** | 0% | 100% | Unit/Integration test suite (28/28 checks passed across 6 categories) |
 | **Source-to-Target Reconciliation** | Untracked | 100% Match | Financial acquisition cost & headcount balance checks between Source and Gold |
 | **Pipeline Execution Latency** | Manual (Hours) | < 30 Seconds | Full end-to-end execution of Medallion layers |
 
@@ -86,6 +86,7 @@ flowchart LR
         A3["Phase 3: Medallion Architecture (Staging, Bronze, Silver, Gold)"]
         A4["Phase 4: Automated Warehouse Test Suite"]
         A5["Phase 5: Comprehensive Exploratory Data Analysis (EDA)"]
+        A6["Phase 6: External Labor and Wage Benchmarks (BLS and FRED)"]
     end
     
     subgraph OUT_OF_SCOPE["Out-of-Scope (Future Iterations)"]
@@ -143,7 +144,8 @@ flowchart TD
 | **M3: Staging & Bronze** | DDL and Python Loaders for Staging (NVARCHAR 255) and Bronze (Upsert + Bronze ID) | Day 3 | **Planned** |
 | **M4: Silver & Gold** | Business rule enrichment, Star Schema DDL, Loaders, and Final Views | Day 4 | **Planned** |
 | **M5: Testing & QA** | Automated test suite (Row count, uniqueness, orphans, nulls, reconciliation) | Day 5 | **Planned** |
-| **M6: Advanced EDA** | Statistical EDA notebook, demographic fairness audit, executive insights | Day 5 | **Planned** |
+| **M6: Advanced EDA** | Statistical EDA notebook, demographic fairness audit, executive insights | Day 5 | **Completed** |
+| **M7: External Benchmarks** | Ingestion of BLS JOLTS labor turnover, OEWS wage percentiles, and Power BI serving views | Day 6 | **Completed** |
 
 ---
 

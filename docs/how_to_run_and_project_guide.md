@@ -38,10 +38,10 @@ Open your terminal (PowerShell, Command Prompt, or Terminal on Mac) and run:
 
 ```bash
 # Clone the repository
-git clone https://github.com/mariamisaac-1802/DEPI-Final-Project-v2.git
+git clone https://github.com/mariamisaac-1802/DEPI-Final-Project-v3.git
 
 # Navigate into the project folder
-cd DEPI-Final-Project-v2
+cd DEPI-Final-Project-v3
 ```
 
 ---

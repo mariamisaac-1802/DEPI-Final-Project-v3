@@ -286,6 +286,9 @@ erDiagram
 | `vw_fact_lifecycle` | `fact_lifecycle` | 1 row per employee | `fact_lifecycle_id` / `employee_key` | Full employee lifecycle facts: employment status, active flag, tenure months, comp-vs-market ratio, exit reasons, and attrition risk score. |
 | `vw_ml_feature_employee_attrition` | `ml_feature_employee_attrition` | 1 row per employee | `employee_key` / `employee_id` | 25 engineered behavioral and performance features utilized by the predictive attrition classifier. |
 | `vw_ml_predictions_attrition` | `ml_predictions_attrition` | 1 row per employee | `prediction_id` / `employee_key` | Calibrated flight risk probabilities, predicted risk tiers (`Critical`, `High`, `Medium`, `Low`), model metadata, and inference timestamps. |
+| w_dim_role_benchmark | slv_role_soc_mapping + slv_ext_wage_benchmarks | 1 row per internal role | internal_role | Standardized mapping of 38 roles to 6-digit federal SOC codes and 2024 market salary percentiles (P10 to P90). |
+| w_fact_exit_macro_comparison | slv_ext_labor_turnover_monthly + slv_lifecycle | 1 row per calendar month | year_month | Monthly departure dynamics comparing internal voluntary quits against BLS JOLTS national and tech quit rates, job openings, and CPI inflation. |
+| w_fact_wage_equity_benchmark | slv_employees + slv_lifecycle + slv_ext_wage_benchmarks | 1 row per employee | employee_id | Employee-level wage positioning, dollar and percentage variance to market median at hire, inflation-adjusted real salary, and market positioning tiers. |
 
 ---
 
