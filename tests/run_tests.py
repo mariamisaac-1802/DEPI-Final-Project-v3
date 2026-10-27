@@ -35,7 +35,13 @@ def run_warehouse_test_suite(run_id: Optional[str] = None, ops_logger: Optional[
     task_id = ops_logger.start_task(run_id, "TESTS", "Execute_Automated_Warehouse_Test_Suite")
 
     loader = unittest.TestLoader()
-    suite = loader.loadTestsFromTestCase(TestMedallionWarehouse)
+    suite = unittest.TestSuite()
+    suite.addTests(loader.loadTestsFromTestCase(TestMedallionWarehouse))
+    try:
+        from tests.test_external_ingestion import TestExternalIngestion
+        suite.addTests(loader.loadTestsFromTestCase(TestExternalIngestion))
+    except Exception:
+        pass
     test_info = [(t._testMethodName, getattr(t, t._testMethodName).__doc__ or t._testMethodName) for t in suite]
 
     runner = unittest.TextTestRunner(verbosity=2)

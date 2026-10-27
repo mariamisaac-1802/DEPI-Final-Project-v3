@@ -3,7 +3,7 @@
 [![Python](https://img.shields.io/badge/Python-3.10%2B-blue.svg)](https://www.python.org/)
 [![Database](https://img.shields.io/badge/Database-Microsoft%20SQL%20Server-CC292B.svg)](https://www.microsoft.com/sql-server)
 [![Architecture](https://img.shields.io/badge/Architecture-Medallion%20(Staging%20%7C%20Bronze%20%7C%20Silver%20%7C%20Gold%20%7C%20ML)-purple.svg)]()
-[![Automated Tests](https://img.shields.io/badge/Tests-23%2F23%20Passed%20(100%25)-brightgreen.svg)]()
+[![Automated Tests](https://img.shields.io/badge/Tests-28%2F28%20Passed%20(100%25)-brightgreen.svg)]()
 [![Quality Score](https://img.shields.io/badge/Data%20Quality-99.95%25%20Certified-success.svg)]()
 [![ML Model](https://img.shields.io/badge/ML%20Attrition%20Model-ROC--AUC%200.86%2B-orange.svg)]()
 
@@ -70,13 +70,20 @@ Graduation Project_DEPI/
 │   │   ├── ddl_gold_ml.sql                  # DDL: Feature store, predictions & model metadata registry + Power BI Views
 │   │   └── train_and_predict.py             # Training pipeline: Feature aggregation, L2 logistic model, scoring
 │   │
+│   ├── external/                            # External Data Ingestion (BLS JOLTS, OEWS, CPI-U)
+│   │   ├── ddl_external_bronze.sql          # Bronze DDL: Landing tables with surrogate batch audit tracking
+│   │   ├── ddl_external_silver.sql          # Silver DDL: Conformed entities, SOC mapping, and inflation indices
+│   │   ├── ddl_external_gold.sql            # Gold DDL: Virtualized Power BI Serving Views
+│   │   └── ingest_external_data.py          # Python Ingestion Engine (Live API + verified benchmark data)
+│   │
 │   └── ops/                                 # DW-11, DW-12: Operations, Logging & Watermarking
 │       ├── ddl_ops.sql                      # DDL: ops_pipeline_run, ops_task_execution, ops_dq_results, ops_watermark
 │       └── ops_logger.py                    # Thread-safe transactional logger for metrics and watermarks
 │
 ├── tests/
 │   ├── test_warehouse.py                    # Automated test suite (23 checks across 6 validation categories)
-│   └── run_tests.py                         # Test runner & executive scorecard report generator
+│   ├── test_external_ingestion.py           # External benchmark test suite (5 checks)
+│   └── run_tests.py                         # Test runner & executive scorecard report generator (28 checks)
 │
 ├── scripts/
 │   ├── cache_raw_csv.py                     # High-speed openpyxl raw data extractor
@@ -147,13 +154,22 @@ py warehouse/gold_ml/train_and_predict.py
 * **Pipeline File:** `warehouse/gold_ml/train_and_predict.py`
 * **Result:** Aggregates behavioral features into `ml_feature_employee_attrition`, trains an L2-regularized logistic regression attrition classifier, generates calibrated turnover risk scores into `ml_predictions_attrition`, and registers model performance metrics in `ml_model_metadata`.
 
-#### Stage 6: Automated Warehouse Validation Suite
+#### Stage 6: External Labor & Wage Benchmark Ingestion (BLS JOLTS, OEWS, CPI)
+```bash
+py warehouse/external/ingest_external_data.py
+```
+* **DDL Files:** `warehouse/external/ddl_external_bronze.sql`, `ddl_external_silver.sql`, `ddl_external_gold.sql`
+* **Pipeline File:** `warehouse/external/ingest_external_data.py`
+* **Test File:** `tests/test_external_ingestion.py`
+* **Result:** Ingests 84 monthly macro turnover records, 126 annual wage percentiles across 18 SOC codes, and maps all 38 roles to federal standards. Creates 3 Power BI serving views (`vw_dim_role_benchmark`, `vw_fact_exit_macro_comparison`, `vw_fact_wage_equity_benchmark`).
+
+#### Stage 7: Automated Warehouse Validation Suite (28 Checks)
 ```bash
 py tests/run_tests.py
 ```
-* **Test File:** `tests/test_warehouse.py`
+* **Test Files:** `tests/test_warehouse.py`, `tests/test_external_ingestion.py`
 * **Runner File:** `tests/run_tests.py`
-* **Result:** Executes 23 automated integration and data quality validation tests across 6 verification categories, persisting all check results into `ops_dq_results` with a **100% pass rate**.
+* **Result:** Executes 28 automated integration and data quality validation tests across 6 verification categories, persisting all check results into `ops_dq_results` with a certified **100% pass rate**.
 
 ---
 

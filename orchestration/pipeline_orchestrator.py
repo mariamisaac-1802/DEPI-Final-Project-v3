@@ -24,6 +24,7 @@ from warehouse.bronze.load_bronze import load_bronze # imports Bronze layer load
 from warehouse.silver.load_silver import load_silver # imports Silver layer loading.
 from warehouse.gold.load_gold import load_gold # imports Gold layer loading.
 from warehouse.gold_ml.train_and_predict import train_and_predict # imports Gold ML layer loading.
+from warehouse.external.ingest_external_data import ingest_external_benchmarks # imports external benchmark ingestion.
 from tests.run_tests import run_warehouse_test_suite # imports the automated warehouse test suite.
 
 def execute_with_retries(task_name: str, func: Callable, max_retries: int = DEFAULT_MAX_RETRIES,
@@ -71,7 +72,8 @@ def run_end_to_end_pipeline(pipeline_name: str = "NO_EXIT_STRATEGY_MEDALLION_PIP
         ("STAGE 3: SILVER LAYER (MODULAR CLEANING & RULES)", load_silver),
         ("STAGE 4: GOLD LAYER (STAR SCHEMA, SCD2 & FACTS)", load_gold),
         ("STAGE 5: GOLD ML LAYER (FEATURES & PREDICTIONS)", train_and_predict),
-        ("STAGE 6: AUTOMATED WAREHOUSE TEST SUITE", run_warehouse_test_suite)
+        ("STAGE 6: EXTERNAL BENCHMARK INGESTION (BLS JOLTS & OEWS)", ingest_external_benchmarks),
+        ("STAGE 7: AUTOMATED WAREHOUSE TEST SUITE", run_warehouse_test_suite)
     ]
 
     try:
