@@ -42,8 +42,8 @@ SQL_SERVER_USER = os.getenv("SQL_SERVER_USER", "") # Reads the SQL Server userna
 SQL_SERVER_PASSWORD = os.getenv("SQL_SERVER_PASSWORD", "") # Reads the SQL Server password. If not provided, it stays empty.
 
 # External API Configuration (U.S. Bureau of Labor Statistics & St. Louis Federal Reserve)
-BLS_API_KEY = os.getenv("BLS_API_KEY", "") # Registration key for BLS API v2 (optional, defaults to free v1)
-FRED_API_KEY = os.getenv("FRED_API_KEY", "") # 32-character API key for FRED API (optional)
+BLS_API_KEY = os.getenv("BLS_API_KEY", "09dcabd409b84fb2b4d3be29c10c67b2") # Official BLS Public Data API v2 Registration Key
+FRED_API_KEY = os.getenv("FRED_API_KEY", "497a38680596cf60d2951954ebdace09") # Official St. Louis Federal Reserve (FRED) API Key
 
 def get_sql_server_connection_string(database: str = None) -> str:
     """Generate ODBC connection string for Microsoft SQL Server."""
