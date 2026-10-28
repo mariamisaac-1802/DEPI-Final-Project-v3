@@ -41,6 +41,10 @@ SQL_SERVER_TRUSTED = os.getenv("SQL_SERVER_TRUSTED", "yes") # Tells Python wheth
 SQL_SERVER_USER = os.getenv("SQL_SERVER_USER", "") # Reads the SQL Server username. If not provided, it stays empty.
 SQL_SERVER_PASSWORD = os.getenv("SQL_SERVER_PASSWORD", "") # Reads the SQL Server password. If not provided, it stays empty.
 
+# External API Configuration (U.S. Bureau of Labor Statistics & St. Louis Federal Reserve)
+BLS_API_KEY = os.getenv("BLS_API_KEY", "") # Registration key for BLS API v2 (optional, defaults to free v1)
+FRED_API_KEY = os.getenv("FRED_API_KEY", "") # 32-character API key for FRED API (optional)
+
 def get_sql_server_connection_string(database: str = None) -> str:
     """Generate ODBC connection string for Microsoft SQL Server."""
     db = database if database is not None else SQL_SERVER_DB
