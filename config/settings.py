@@ -34,12 +34,20 @@ RAW_DATA_PATHS = {
 DB_PATH = WAREHOUSE_DIR / "no_exit_strategy_dw.db"
 
 # Microsoft SQL Server Settings (Configurable via environment variables)
-SQL_SERVER_DRIVER = os.getenv("SQL_SERVER_DRIVER", "ODBC Driver 18 for SQL Server") # Reads the SQL Server driver from environment variables. If not set, it uses the default driver.
-SQL_SERVER_HOST = os.getenv("SQL_SERVER_HOST", r".\SQLEXPRESS") # Reads the SQL Server host/server name. Default is the local SQL Server instance: .\SQLEXPRESS
+# Remote SQL Server connection configuration
+SQL_SERVER_DRIVER = os.getenv("SQL_SERVER_DRIVER", "ODBC Driver 18 for SQL Server") # Reads the SQL Server driver from environment variables.
+SQL_SERVER_HOST = os.getenv("SQL_SERVER_HOST", "196.221.145.204") # Remote SQL Server host IP
 SQL_SERVER_DB = os.getenv("SQL_SERVER_DB", "no_exit_strategy_dw") # Reads the database name. If not set, it uses no_exit_strategy_dw.
-SQL_SERVER_TRUSTED = os.getenv("SQL_SERVER_TRUSTED", "yes") # Tells Python whether to use trusted Windows authentication. Default is yes.
-SQL_SERVER_USER = os.getenv("SQL_SERVER_USER", "") # Reads the SQL Server username. If not provided, it stays empty.
-SQL_SERVER_PASSWORD = os.getenv("SQL_SERVER_PASSWORD", "") # Reads the SQL Server password. If not provided, it stays empty.
+SQL_SERVER_TRUSTED = os.getenv("SQL_SERVER_TRUSTED", "no") # Use SQL Server Authentication (False/no) for remote host
+SQL_SERVER_USER = os.getenv("SQL_SERVER_USER", "R5") # SQL Server username
+SQL_SERVER_PASSWORD = os.getenv("SQL_SERVER_PASSWORD", "123") # SQL Server password
+SQL_SERVER_PERSIST_SECURITY_INFO = os.getenv("SQL_SERVER_PERSIST_SECURITY_INFO", "False") # Persist Security Info setting
+SQL_SERVER_POOLING = os.getenv("SQL_SERVER_POOLING", "False") # Connection pooling setting
+SQL_SERVER_MARS = os.getenv("SQL_SERVER_MARS", "False") # Multiple Active Result Sets (MARS) setting
+SQL_SERVER_ENCRYPT = os.getenv("SQL_SERVER_ENCRYPT", "True") # Encrypt network traffic
+SQL_SERVER_TRUST_CERT = os.getenv("SQL_SERVER_TRUST_CERT", "True") # Trust server certificate
+SQL_SERVER_APP_NAME = os.getenv("SQL_SERVER_APP_NAME", "SQL Server Management Studio") # Application Name identifier
+SQL_SERVER_COMMAND_TIMEOUT = int(os.getenv("SQL_SERVER_COMMAND_TIMEOUT", "0")) # Command timeout in seconds (0 = infinite)
 
 # External API Configuration (U.S. Bureau of Labor Statistics & St. Louis Federal Reserve)
 BLS_API_KEY = os.getenv("BLS_API_KEY", "09dcabd409b84fb2b4d3be29c10c67b2") # Official BLS Public Data API v2 Registration Key
@@ -52,13 +60,31 @@ def get_sql_server_connection_string(database: str = None) -> str:
     params = [
         f"DRIVER={{{SQL_SERVER_DRIVER}}}",
         f"SERVER={SQL_SERVER_HOST}",
-        f"DATABASE={db}",
-        "TrustServerCertificate=yes"
     ]
+    if db:
+        params.append(f"DATABASE={db}")
+
     if SQL_SERVER_USER and SQL_SERVER_PASSWORD:
         params.extend([f"UID={SQL_SERVER_USER}", f"PWD={SQL_SERVER_PASSWORD}"])
-    else:
+    elif str(SQL_SERVER_TRUSTED).lower() in ("yes", "true", "1"):
         params.append("Trusted_Connection=yes")
+
+    if SQL_SERVER_ENCRYPT:
+        val = "yes" if str(SQL_SERVER_ENCRYPT).lower() in ("yes", "true", "1") else "no"
+        params.append(f"Encrypt={val}")
+    if SQL_SERVER_TRUST_CERT:
+        val = "yes" if str(SQL_SERVER_TRUST_CERT).lower() in ("yes", "true", "1") else "no"
+        params.append(f"TrustServerCertificate={val}")
+    if SQL_SERVER_PERSIST_SECURITY_INFO:
+        params.append(f"Persist Security Info={SQL_SERVER_PERSIST_SECURITY_INFO}")
+    if SQL_SERVER_POOLING:
+        params.append(f"Pooling={SQL_SERVER_POOLING}")
+    if SQL_SERVER_MARS:
+        val = "yes" if str(SQL_SERVER_MARS).lower() in ("yes", "true", "1") else "no"
+        params.append(f"MARS_Connection={val}")
+    if SQL_SERVER_APP_NAME:
+        params.append(f"APP={SQL_SERVER_APP_NAME}")
+
     return ";".join(params) + ";"
 
 def get_sqlalchemy_connection_url(database: str = None) -> str:

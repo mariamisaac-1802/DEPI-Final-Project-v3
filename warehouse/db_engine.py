@@ -63,7 +63,7 @@ def ensure_database_exists():
     """Ensure the target Microsoft SQL Server database exists, creating it if needed."""
     try:
         master_conn_str = get_sql_server_connection_string(database="master")
-        with pyodbc.connect(master_conn_str, autocommit=True, timeout=5) as conn:
+        with pyodbc.connect(master_conn_str, autocommit=True, timeout=15) as conn:
             with conn.cursor() as cur:
                 cur.execute(f"SELECT database_id FROM sys.databases WHERE name = '{SQL_SERVER_DB}'")
                 if not cur.fetchone():

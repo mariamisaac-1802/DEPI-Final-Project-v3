@@ -125,11 +125,11 @@ If you want to run or inspect individual layers one by one, use these commands:
 
 ### 1.7 Step 6: How to Explore the Database Visually
 The entire warehouse is hosted in an enterprise **Microsoft SQL Server** database:
-`no_exit_strategy_dw` (Default Server: `.\SQLEXPRESS` or `localhost`).
+`no_exit_strategy_dw` (Configured Remote Server: `196.221.145.204` with login `R5`, or local fallback `.\SQLEXPRESS`).
 
 To browse tables, inspect dimensional models, and run custom T-SQL queries visually:
 1. Open **[SQL Server Management Studio (SSMS)](https://learn.microsoft.com/en-us/sql/ssms/download-sql-server-management-studio-ssms)**, **Azure Data Studio**, or the **SQL Server (mssql)** extension in VS Code.
-2. Connect to server `.\SQLEXPRESS` (or `localhost`) with **Windows Authentication** (or SQL Server Authentication if configured).
+2. Connect to server `196.221.145.204` with **SQL Server Authentication** (User ID: `R5`, Password: `123`, Encrypt: True, TrustServerCertificate: True) or local `.\SQLEXPRESS`.
 3. Expand **Databases** $\to$ **`no_exit_strategy_dw`** $\to$ **Views / Tables** to see all tables and views across Staging (`stg_*`), Bronze (`brz_*`), Silver (`slv_*`), Gold View Tables (`dim_*`, `fact_*`), ML (`ml_*`), and Operations (`ops_*`).
 4. Click **New Query** to run analytical queries!
 
