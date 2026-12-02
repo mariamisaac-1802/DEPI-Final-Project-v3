@@ -11,7 +11,7 @@ from pathlib import Path
 import sys
 import time
 from datetime import datetime
-from typing import Optional
+from typing import Optional # Allows function parameters to be documented as either: A value of the specified type or None.
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(BASE_DIR))
@@ -22,6 +22,7 @@ from warehouse.ops.ops_logger import OpsLogger
 
 DDL_FILE = Path(__file__).resolve().parent / "ddl_bronze.sql"
 
+# Defines the main Bronze-loading function.
 def load_bronze(run_id: Optional[str] = None, ops_logger: Optional[OpsLogger] = None):
     print("=" * 70)
     print("STAGE 2: BRONZE LAYER INCREMENTAL LOAD (UPSERT)")
@@ -54,7 +55,7 @@ def load_bronze(run_id: Optional[str] = None, ops_logger: Optional[OpsLogger] = 
                 print(f"Applying initial Bronze DDL from: {DDL_FILE.name}")
                 execute_sql_file(DDL_FILE, conn=conn)
 
-            # Log batch start in brz_batch_control
+            # Log batch start in brz_batch_control, Where the ? placeholders correspond to tuple values
             cursor.execute("""
                 INSERT INTO brz_batch_control (batch_id, layer_name, start_time, status, source_file)
                 VALUES (?, 'Bronze', ?, 'RUNNING', ?);

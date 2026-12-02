@@ -17,11 +17,12 @@ import pandas as pd
 BASE_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(BASE_DIR))
 
-from config.settings import DB_PATH, RAW_DATA_PATHS
-from warehouse.db_engine import get_connection, query_df
+from config.settings import DB_PATH, RAW_DATA_PATHS # to get the paths to the raw CSV files for reconciliation
+from warehouse.db_engine import get_connection, query_df # to connect to the warehouse and run SQL queries
 
 class TestMedallionWarehouse(unittest.TestCase):
 
+# بيفتح اتصال بالداتابيز مرة واحدة قبل الاختبارات ويقفله بعدهم 
     @classmethod
     def setUpClass(cls):
         """Establish warehouse database connection before running tests."""

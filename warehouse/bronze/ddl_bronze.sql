@@ -17,7 +17,7 @@
 -- full schema wipe and re-initialization is required.
 -- =============================================================================
 
--- Drop tables in proper order
+-- Drop Existing Tables
 IF OBJECT_ID('dbo.brz_recruitment', 'U') IS NOT NULL DROP TABLE dbo.brz_recruitment;
 GO
 IF OBJECT_ID('dbo.brz_employee_master', 'U') IS NOT NULL DROP TABLE dbo.brz_employee_master;
