@@ -1,0 +1,99 @@
+version: 2
+
+models:
+  - name: slv_recruitment
+    description: "Silver conformed recruitment pipeline entity with deduplication, bias score audit, and funnel stages."
+    columns:
+      - name: Req_ID
+        description: "Primary key for recruitment requisition."
+        tests:
+          - unique
+          - not_null
+      - name: Funnel_Stage
+        description: "Derived recruitment stage."
+        tests:
+          - accepted_values:
+              arguments:
+                values: ['Hired', 'Offer_Stage', 'Assessment_Stage', 'Screening_Stage']
+      - name: Cost_Integrity_Flag
+        description: "Flag indicating whether Sourcing + Vacancy cost equals Total Acquisition Cost."
+        tests:
+          - not_null
+
+  - name: slv_employees
+    description: "Silver conformed employee master entity with manager classification and salary tiers."
+    columns:
+      - name: Employee_ID
+        description: "Primary key for enterprise employee."
+        tests:
+          - unique
+          - not_null
+      - name: Manager_Category
+        description: "Behavioral manager classification."
+        tests:
+          - accepted_values:
+              arguments:
+                values: ['Toxic_Manager', 'Biased_Manager', 'Exemplary_Manager', 'Underperforming_Manager', 'Standard_Manager']
+      - name: Salary_Band
+        description: "Compensation tier classification."
+        tests:
+          - accepted_values:
+              arguments:
+                values: ['Tier_1_Under_90K', 'Tier_2_90K_130K', 'Tier_3_130K_170K', 'Tier_4_170K_Plus']
+
+  - name: slv_performance
+    description: "Silver deduplicated quarterly appraisal reviews with performance index calculation."
+    columns:
+      - name: Employee_ID
+        description: "Employee identifier."
+        tests:
+          - not_null
+      - name: Quarter_Label
+        description: "Quarter label."
+        tests:
+          - not_null
+      - name: Performance_Band
+        description: "Performance band."
+        tests:
+          - accepted_values:
+              arguments:
+                values: ['Underperformer', 'Core_Performer', 'High_Performer']
+
+  - name: slv_lifecycle
+    description: "Silver conformed employee lifecycle milestones, career progression, and tenure analysis."
+    columns:
+      - name: Employee_ID
+        description: "Primary key for employee lifecycle records."
+        tests:
+          - unique
+          - not_null
+      - name: Risk_Tier
+        description: "Attrition flight risk tier."
+        tests:
+          - accepted_values:
+              arguments:
+                values: ['Low', 'Moderate', 'High', 'Critical']
+      - name: Tenure_Band
+        description: "Tenure bracket."
+        tests:
+          - accepted_values:
+              arguments:
+                values: ['0-6_Months', '6-12_Months', '1-2_Years', '2-4_Years', '4+_Years']
+
+  - name: slv_monthly_pulse
+    description: "Silver deduplicated monthly sentiment survey check-ins."
+    columns:
+      - name: Employee_ID
+        description: "Employee identifier."
+        tests:
+          - not_null
+      - name: Year_Month
+        description: "Year-month identifier."
+        tests:
+          - not_null
+      - name: Sentiment_Status
+        description: "Sentiment classification status."
+        tests:
+          - accepted_values:
+              arguments:
+                values: ['At_Risk', 'Passive', 'Satisfied', 'Thriving']

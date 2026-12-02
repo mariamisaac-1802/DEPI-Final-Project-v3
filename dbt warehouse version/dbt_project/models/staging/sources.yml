@@ -1,0 +1,55 @@
+version: 2
+
+sources:
+  - name: raw_staging
+    database: "{{ env_var('DBT_SQLSERVER_DB_001', 'no_exit_strategy_dw') }}"
+    schema: dbo
+    description: "Raw staging ingestion layer where all columns are landed as NVARCHAR(255) from source Excel worksheets."
+    tables:
+      - name: stg_recruitment
+        description: "Raw recruitment pipeline events and candidate assessment logs."
+        columns:
+          - name: Req_ID
+            description: "Unique requisition ID for recruitment postings."
+            tests:
+              - not_null
+
+      - name: stg_employee_master
+        description: "Raw employee master records with onboarding details."
+        columns:
+          - name: Employee_ID
+            description: "Natural enterprise employee identifier."
+            tests:
+              - not_null
+
+      - name: stg_performance_timeseries
+        description: "Raw quarterly employee performance reviews and appraisals."
+        columns:
+          - name: Employee_ID
+            description: "Employee identifier."
+            tests:
+              - not_null
+          - name: Quarter_Label
+            description: "Quarter label (e.g., 2021Q1)."
+            tests:
+              - not_null
+
+      - name: stg_lifecycle_retention
+        description: "Raw employee retention, progression, and offboarding milestones."
+        columns:
+          - name: Employee_ID
+            description: "Employee identifier."
+            tests:
+              - not_null
+
+      - name: stg_monthly_pulse_timeseries
+        description: "Raw monthly employee sentiment and culture survey responses."
+        columns:
+          - name: Employee_ID
+            description: "Employee identifier."
+            tests:
+              - not_null
+          - name: Year_Month
+            description: "Calendar year and month format YYYY-MM."
+            tests:
+              - not_null

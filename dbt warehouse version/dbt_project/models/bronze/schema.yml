@@ -1,0 +1,67 @@
+version: 2
+
+models:
+  - name: brz_recruitment
+    description: "Bronze layer recruitment table with surrogate ingestion auditing and strong typing."
+    columns:
+      - name: bronze_id
+        description: "Auto-generated ingestion surrogate identifier."
+        tests:
+          - unique
+          - not_null
+      - name: Req_ID
+        description: "Job Requisition natural key."
+        tests:
+          - not_null
+
+  - name: brz_employee_master
+    description: "Bronze layer employee master with demographic and onboarding assessment attributes."
+    columns:
+      - name: bronze_id
+        description: "Auto-generated ingestion surrogate identifier."
+        tests:
+          - unique
+          - not_null
+      - name: Employee_ID
+        description: "Enterprise employee identifier."
+        tests:
+          - not_null
+
+  - name: brz_performance_timeseries
+    description: "Bronze layer quarterly employee appraisal logs."
+    columns:
+      - name: bronze_id
+        description: "Surrogate row identifier."
+        tests:
+          - unique
+          - not_null
+      - name: Employee_ID
+        description: "Employee identifier."
+        tests:
+          - not_null
+
+  - name: brz_lifecycle_retention
+    description: "Bronze layer employee retention status, salary, and career progression."
+    columns:
+      - name: bronze_id
+        description: "Surrogate row identifier."
+        tests:
+          - unique
+          - not_null
+      - name: Employee_ID
+        description: "Employee identifier."
+        tests:
+          - not_null
+
+  - name: brz_monthly_pulse_timeseries
+    description: "Bronze layer monthly sentiment check-in surveys."
+    columns:
+      - name: bronze_id
+        description: "Surrogate row identifier."
+        tests:
+          - unique
+          - not_null
+      - name: Employee_ID
+        description: "Employee identifier."
+        tests:
+          - not_null

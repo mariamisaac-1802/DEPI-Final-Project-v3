@@ -1,0 +1,141 @@
+version: 2
+
+models:
+  - name: dim_employee
+    description: "Conformed Employee Dimension (current state view) with demographic, compensation, and manager tiers."
+    columns:
+      - name: employee_key
+        description: "Surrogate dimensional key for employee."
+        tests:
+          - unique
+          - not_null
+      - name: employee_id
+        description: "Natural enterprise employee identifier."
+        tests:
+          - unique
+          - not_null
+
+  - name: dim_date
+    description: "Full enterprise calendar dimension (2018–2026) with fiscal periods and calendar flags."
+    columns:
+      - name: date_key
+        description: "Calendar date integer surrogate key (YYYYMMDD)."
+        tests:
+          - unique
+          - not_null
+
+  - name: dim_department
+    description: "Department dimension with headcount summaries."
+    columns:
+      - name: department_key
+        description: "Department surrogate key."
+        tests:
+          - unique
+          - not_null
+      - name: department_name
+        description: "Department name."
+        tests:
+          - unique
+          - not_null
+
+  - name: dim_manager
+    description: "Manager dimension containing management effectiveness metrics and bias classifications."
+    columns:
+      - name: manager_key
+        description: "Manager surrogate key."
+        tests:
+          - unique
+          - not_null
+
+  - name: dim_recruitment_channel
+    description: "Recruitment sourcing channel dimension."
+    columns:
+      - name: channel_key
+        description: "Channel identifier (1-6)."
+        tests:
+          - unique
+          - not_null
+
+  - name: dim_employee_scd2
+    description: "Slowly Changing Dimension Type 2 tracking employee compensation and role progression history."
+    columns:
+      - name: scd_key
+        description: "Surrogate temporal version key."
+        tests:
+          - unique
+          - not_null
+      - name: employee_id
+        description: "Natural employee identifier."
+        tests:
+          - not_null
+
+  - name: fact_recruitment
+    description: "Recruitment requisition fact view with acquisition costs and assessment quality metrics."
+    columns:
+      - name: fact_recruitment_id
+        description: "Surrogate fact ID."
+        tests:
+          - unique
+          - not_null
+      - name: req_id
+        description: "Requisition natural identifier."
+        tests:
+          - unique
+          - not_null
+      - name: channel_key
+        description: "Foreign key to dim_recruitment_channel."
+        tests:
+          - relationships:
+              arguments:
+                to: ref('dim_recruitment_channel')
+                field: channel_key
+
+  - name: fact_performance
+    description: "Quarterly employee performance appraisals and quality scoring facts."
+    columns:
+      - name: fact_performance_id
+        description: "Surrogate fact ID."
+        tests:
+          - unique
+          - not_null
+      - name: employee_key
+        description: "Foreign key to dim_employee."
+        tests:
+          - relationships:
+              arguments:
+                to: ref('dim_employee')
+                field: employee_key
+
+  - name: fact_pulse
+    description: "Monthly sentiment and culture check-in survey facts at true monthly grain with 3-month rolling trend."
+    columns:
+      - name: fact_pulse_id
+        description: "Surrogate fact ID."
+        tests:
+          - unique
+          - not_null
+      - name: employee_key
+        description: "Foreign key to dim_employee."
+        tests:
+          - relationships:
+              arguments:
+                to: ref('dim_employee')
+                field: employee_key
+
+  - name: fact_lifecycle
+    description: "Employee lifecycle milestones, career tenure, salary growth, and attrition flight risk facts."
+    columns:
+      - name: fact_lifecycle_id
+        description: "Surrogate fact ID."
+        tests:
+          - unique
+          - not_null
+      - name: employee_key
+        description: "Foreign key to dim_employee (1:1 grain)."
+        tests:
+          - unique
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_employee')
+                field: employee_key

@@ -8,10 +8,10 @@ Capabilities:
   4. Fully Environment-Agnostic with dynamic path resolution
 """
 
-from pathlib import Path # Lets Python work with file/folder paths correctly.
-import sys # Lets Python interact with the system and add project folders to the import path.
-import time # Lets the script wait between retries and measure time.
-from datetime import datetime # Lets the script get the current date and time.
+from pathlib import Path # للتعامل مع مسارات الفولدرات والملفات
+import sys # للتحكم في النظام (زي مسارات الـ import وكود الخروج)
+import time # للانتظار بين المحاولات وقياس الوقت.
+from datetime import datetime # عشان نطبع الوقت الحالي
 from typing import Callable, Any # Lets Python understand function types and generic values.
 
 BASE_DIR = Path(__file__).resolve().parent.parent # Finds the location of this file. Then goes up two levels to reach the project root folder.
@@ -27,6 +27,7 @@ from warehouse.gold_ml.train_and_predict import train_and_predict # imports Gold
 from warehouse.external.ingest_external_data import ingest_external_benchmarks # imports external benchmark ingestion.
 from tests.run_tests import run_warehouse_test_suite # imports the automated warehouse test suite.
 
+# عشان تشغل اي فانكشن تانية ولو فشلت تحاول تاني 
 def execute_with_retries(task_name: str, func: Callable, max_retries: int = DEFAULT_MAX_RETRIES,
                          backoff_base: float = DEFAULT_RETRY_BACKOFF_SECONDS, *args, **kwargs) -> Any:
     """Execute a callable with automated exponential backoff retries and error propagation.
@@ -36,6 +37,7 @@ def execute_with_retries(task_name: str, func: Callable, max_retries: int = DEFA
     backoff_base = base wait time in seconds for exponential backoff
     *args, **kwargs = arguments to pass to the function
     """
+    # عدّاد المحاولات الفاشلة. اللوب يفضل شغال طول ما العدّاد ≤ الحد الأقصى
     attempt = 0
     while attempt <= max_retries:
         # Try to execute the function and return its result if successful.
@@ -47,10 +49,11 @@ def execute_with_retries(task_name: str, func: Callable, max_retries: int = DEFA
             if attempt > max_retries:
                 print(f"\n[FATAL] Task '{task_name}' failed after {max_retries} retries: {e}")
                 raise e # Stop the whole program and show the real error.
-            wait_time = backoff_base * (2 ** (attempt - 1))
+            wait_time = backoff_base * (2 ** (attempt - 1)) # الانتظار بيتضاعف كل مرة. لو الأساس 2 ثانية، يبقى 2 ← 4 ← 8 وهكذا. بيطبع تحذير وبعدين يستنى ويرجع يحاول.
             print(f"\n[WARN] Task '{task_name}' encountered error: {e}. Retrying attempt {attempt}/{max_retries} in {wait_time:.1f}s...") # Log the retry attempt
             time.sleep(wait_time) # Wait before retrying.
 
+# دي الـ function الرئيسية. بتاخد اسم الـ pipeline وعدد الـ retries.
 def run_end_to_end_pipeline(pipeline_name: str = "NO_EXIT_STRATEGY_MEDALLION_PIPELINE", max_retries: int = DEFAULT_MAX_RETRIES):
     """Run the entire end-to-end data warehouse pipeline with robust error handling and logging."""
     print("*" * 80)

@@ -1,0 +1,36 @@
+no_exit_strategy_dw:
+  target: dev
+  outputs:
+    dev:
+      type: sqlserver
+      driver: 'ODBC Driver 18 for SQL Server'
+      host: "{{ env_var('DBT_SQLSERVER_HOST_001', '196.221.145.204') }}"
+      port: 1433
+      database: "{{ env_var('DBT_SQLSERVER_DB_001', 'no_exit_strategy_dw') }}"
+      schema: 'dbo'
+      user: "{{ env_var('DBT_SQLSERVER_USER_001', 'R5') }}"
+      password: "{{ env_var('DBT_SQLSERVER_PASSWORD_001', '123') }}"
+      authentication: 'sql'
+      encrypt: true
+      trust_cert: true
+      retries: 5
+      login_timeout: 30
+      query_timeout: 0
+      threads: 2
+
+    prod:
+      type: sqlserver
+      driver: 'ODBC Driver 18 for SQL Server'
+      host: "{{ env_var('DBT_SQLSERVER_HOST_001', '196.221.145.204') }}"
+      port: 1433
+      database: "{{ env_var('DBT_SQLSERVER_DB_001', 'no_exit_strategy_dw') }}"
+      schema: 'dbo'
+      user: "{{ env_var('DBT_SQLSERVER_USER_001', 'R5') }}"
+      password: "{{ env_var('DBT_SQLSERVER_PASSWORD_001', '123') }}"
+      authentication: 'sql'
+      encrypt: true
+      trust_cert: true
+      retries: 5
+      login_timeout: 30
+      query_timeout: 0
+      threads: 4
