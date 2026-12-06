@@ -102,10 +102,6 @@ DEPI-Final-Project-v3/
 │   ├── generate_notebook_02.py              # Notebook 02 generator and headless execution script
 │   └── test_imports.py                      # Environment dependency smoke test
 │
-├── output/
-│   ├── DEPI_Data_Analysis_People_Analytics_Infographic.png   # Exported project infographic image
-│   └── DEPI_Data_Analysis_People_Analytics_Infographic.pptx  # Editable PowerPoint project infographic
-│
 ├── power bi/
 │   ├── Dashboards.pbix                      # Thin live-connected Power BI Dashboard Suite (11 pages)
 │   ├── Dashboards.pdf                       # Static 11-page PDF export of the Power BI Dashboard Suite
