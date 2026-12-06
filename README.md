@@ -14,7 +14,9 @@
 
 This repository houses the end-to-end **Enterprise No-Exit Strategy Data Warehouse and People Analytics Platform**. Processing **821,006 raw operational records** across five enterprise human resources domains—enriched with live macroeconomic and wage benchmarks from the U.S. Bureau of Labor Statistics (BLS) and Federal Reserve (FRED)—the platform tracks the full employee lifecycle from initial recruitment requisitions and candidate assessments through onboarding, quarterly appraisals, continuous monthly sentiment surveys, compensation progression, survival-based attrition forecasting, and offboarding.
 
-The platform is engineered to be **environment-agnostic**, resolving filesystem paths dynamically via `pathlib.Path` and database/API settings via environment variables in `config/settings.py`. It deploys a **Medallion Data Architecture (Staging -> Bronze -> Silver -> Gold -> Gold ML + External Benchmarks + Ops)** on Microsoft SQL Server (`no_exit_strategy_dw`), feeding a decoupled Power BI Galaxy Schema semantic model (`HR_Analytics_Semantic_Model.pbix`) and its integrated multi-page executive dashboard suite.
+The platform is engineered to be **environment-agnostic**, resolving filesystem paths dynamically via `pathlib.Path` and database/API settings via environment variables in `config/settings.py`. It deploys a **Medallion Data Architecture (Staging -> Bronze -> Silver -> Gold -> Gold ML + External Benchmarks + Ops)** on Microsoft SQL Server (`no_exit_strategy_dw`), feeding a decoupled Power BI Galaxy Schema semantic model (`power bi/HR_Analytics_Semantic_Model.pbix`), its integrated 11-page executive dashboard suite (`power bi/Dashboards.pbix` / `power bi/Dashboards.pdf`), an interactive HTML presentation (`presentation.html`), and executive infographics (`Infographics.png` / `Infographics.pptx`).
+
+> **Project Hub (Notion):** Central project workspace, milestones, team coordination, and graduation documentation are maintained in the **[DEPI Graduation Project Hub](https://app.notion.com/p/DEPI-Graduation-Project-Hub-0637d6ab23b883aab0d801fbfed32f90?source=copy_link)**.
 
 > **New to this project?** Read the **[Comprehensive Setup & Plain-English Project Guide](docs/how_to_run_and_project_guide.md)** for step-by-step local execution instructions and an intuitive walkthrough of the architecture.
 
@@ -100,10 +102,20 @@ DEPI-Final-Project-v3/
 │   ├── generate_notebook_02.py              # Notebook 02 generator and headless execution script
 │   └── test_imports.py                      # Environment dependency smoke test
 │
+├── output/
+│   ├── DEPI_Data_Analysis_People_Analytics_Infographic.png   # Exported project infographic image
+│   └── DEPI_Data_Analysis_People_Analytics_Infographic.pptx  # Editable PowerPoint project infographic
+│
+├── power bi/
+│   ├── Dashboards.pbix                      # Thin live-connected Power BI Dashboard Suite (11 pages)
+│   ├── Dashboards.pdf                       # Static 11-page PDF export of the Power BI Dashboard Suite
+│   └── HR_Analytics_Semantic_Model.pbix     # Decoupled Power BI Galaxy Schema semantic model powering Dashboards.pbix
+│
 ├── dbt warehouse version/                   # Incomplete dbt migration attempt kept separate for demonstration purposes
-├── Final model.pbix                         # Thin live-connected Power BI Dashboard Suite (11 pages: 10 main + 1 drill-through)
-├── HR_Analytics_Semantic_Model.pbix         # Decoupled Power BI Galaxy Schema semantic model powering Final model.pbix
+├── Infographics.png                         # Root project infographic overview (PNG)
+├── Infographics.pptx                        # Root project infographic overview (editable PowerPoint)
 ├── no_exit_strategy_analytics.xlsx          # Primary raw source dataset (38 MB, 5 worksheets, 821,006 rows)
+├── presentation.html                        # Interactive 9-slide HTML executive presentation across all 4 project phases
 ├── .env.example                             # Environment variable template for SQL Server and BLS/FRED API keys
 ├── requirements.txt                         # Core Python dependencies
 └── README.md                                # Platform documentation
@@ -241,17 +253,22 @@ py tests/run_tests.py
    - External Staffing Agencies generate an average direct sourcing cost of **\$12,000** per hire (\$59,776 total acquisition cost with 95.9 days to fill), whereas Employee Referrals cost **\$1,500** per hire (\$49,860 total acquisition cost) with higher hiring conversion (70.43%).
 4. **Compensation, Inflation & Macro Benchmarking:**
    - Voluntary resignations for "Better Offer" (5,065 exits) and "Low Engagement" (4,083 exits) drive the majority of separations. Overlaying BLS CPI-U and OEWS wage percentiles reveals real purchasing power erosion for 2021–2024 cohorts alongside high poaching rates above `P75` and preventable voluntary quits below market median.
-5. **Time-to-Exit Survival Modeling & Integrated Power BI Suite (`Final model.pbix`):**
-   - The Gold ML v2 survival pipeline forecasts 6-, 12-, 24-, and 36-month exit probabilities and expected exit months from month 3 without target leakage, feeding [`HR_Analytics_Semantic_Model.pbix`](HR_Analytics_Semantic_Model.pbix) and the live-connected 11-page executive dashboard suite in [`Final model.pbix`](Final%20model.pbix):
+5. **Time-to-Exit Survival Modeling & Integrated Power BI Suite (`power bi/Dashboards.pbix`):**
+   - The Gold ML v2 survival pipeline forecasts 6-, 12-, 24-, and 36-month exit probabilities and expected exit months from month 3 without target leakage, feeding [`power bi/HR_Analytics_Semantic_Model.pbix`](power%20bi/HR_Analytics_Semantic_Model.pbix) and the live-connected 11-page executive dashboard suite in [`power bi/Dashboards.pbix`](power%20bi/Dashboards.pbix) (exported as [`power bi/Dashboards.pdf`](power%20bi/Dashboards.pdf)):
      - **Navigation & Methodology:** `Intro`, `Data`
-     - **People & Recruiting:** `Workforce`, `Sourcing ROI`, `DEI`, `Managers needing review` *(hidden drill-through)*
-     - **Retention & Benchmarks:** `Retention`, `Details` *(Retention details)*
-     - **Performance & Predictive ML:** `Performance`, `Skills`, `Flight risk`
+     - **Workforce & Recruiting:** `Workforce`, `People`, `Sourcing`, `DEI`
+     - **Retention & Deep Dive:** `Retention`, `Details`, `Deep dive`
+     - **Performance & Predictive ML:** `Performance`, `Flight risk`
+6. **Interactive Presentation & Executive Infographics:**
+   - [`presentation.html`](presentation.html) packages a self-contained 9-slide interactive walkthrough across all four project phases (warehouse configuration and DAMA scorecard, Galaxy semantic model, 11-page dashboard gallery, month-3 survival prediction, and the future dbt roadmap), complemented by visual summaries in [`Infographics.png`](Infographics.png) and [`Infographics.pptx`](Infographics.pptx).
 
 ---
 
 ## 6. Project Deliverables Index
 
+* **DEPI Graduation Project Hub (Notion):** [DEPI Graduation Project Hub](https://app.notion.com/p/DEPI-Graduation-Project-Hub-0637d6ab23b883aab0d801fbfed32f90?source=copy_link)
+* **Interactive Executive Presentation:** [presentation.html](presentation.html)
+* **Executive Infographics:** [Infographics.png](Infographics.png), [Infographics.pptx](Infographics.pptx), and [output/](output/)
 * **Setup & Plain-English Guide:** [docs/how_to_run_and_project_guide.md](docs/how_to_run_and_project_guide.md)
 * **Project Charter:** [docs/project_charter.md](docs/project_charter.md)
 * **Enterprise Data Dictionary:** [docs/data_dictionary.md](docs/data_dictionary.md)
@@ -259,8 +276,8 @@ py tests/run_tests.py
 * **External API Integration Guide:** [docs/external_api_integration_guide.md](docs/external_api_integration_guide.md)
 * **Power BI Semantic Model Documentation:** [docs/semantic_model_documentation.md](docs/semantic_model_documentation.md)
 * **Power BI Business Questions & Dashboard Catalog:** [docs/hr_analytics_business_questions.md](docs/hr_analytics_business_questions.md)
-* **Power BI Executive Dashboard Suite:** [Final model.pbix](Final%20model.pbix)
-* **Power BI Semantic Model Artifact:** [HR_Analytics_Semantic_Model.pbix](HR_Analytics_Semantic_Model.pbix)
+* **Power BI Executive Dashboard Suite:** [power bi/Dashboards.pbix](power%20bi/Dashboards.pbix) & [PDF Export](power%20bi/Dashboards.pdf)
+* **Power BI Semantic Model Artifact:** [power bi/HR_Analytics_Semantic_Model.pbix](power%20bi/HR_Analytics_Semantic_Model.pbix)
 * **Master Orchestrator:** [orchestration/pipeline_orchestrator.py](orchestration/pipeline_orchestrator.py)
 * **Phase 2 Cleaning Notebook:** [notebooks/01_data_cleaning_and_quality.ipynb](notebooks/01_data_cleaning_and_quality.ipynb)
 * **Phase 5 EDA Notebook:** [notebooks/02_exploratory_data_analysis.ipynb](notebooks/02_exploratory_data_analysis.ipynb)
